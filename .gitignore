@@ -1,0 +1,29 @@
+# Môi trường ảo và biến môi trường
+.venv/
+venv/
+env/
+.env
+.env.*
+
+# Cache Python và Jupyter
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Dataset đầy đủ (chỉ commit data/sample/)
+data/raw/
+data/.sklearn_cache/
+
+# File đóng gói
+*.zip
+
+# Cấu hình IDE
+.vscode/
+.idea/
+*.sublime-workspace
+*.sublime-project
+
+# File hệ thống
+.DS_Store
+Thumbs.db

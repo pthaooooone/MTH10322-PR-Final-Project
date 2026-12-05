@@ -4,11 +4,11 @@
 Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM  
 **Giảng viên:** TS. Trương Phước Hưng
 
-| Thành viên | MSSV | Họ Tên |
+| Thành viên | MSSV |
 |---|---|
-| TV1 | 24110242 | Trần Phương Thảo |
-| TV2 | 24110022 | Lê Huy |
-| TV3 | 24280020 | Trương Hoàng Phúc |
+| Lê Huy | 24110022 |
+| Trương Hoàng Phúc | 24280020 |
+| Trần Phương Thảo | 24110242 |
 
 ## 1. Tổng quan
 

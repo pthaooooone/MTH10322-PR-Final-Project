@@ -1,21 +1,97 @@
-"""LDA / Fisherfaces tự cài (TV2).
-
-Lưu ý: chạy trên đầu ra của PCA (Fisherfaces), vì ma trận tán xạ trong lớp
-suy biến khi số chiều lớn hơn số mẫu.
-"""
 import numpy as np
+
+from .pca import PCA
 
 
 class LDA:
-    def __init__(self, n_components=None):
+    """
+    LDA nhiều lớp: tìm W cực đại tỉ số det(W^T S_b W) / det(W^T S_w W), tức giải bài toán trị riêng
+    suy rộng S_b w = lambda S_w w bằng eigen-decomposition:
+      1. S_w = U diag(l) U^T  =>  ma trận làm trắng A = U diag(l)^{-1/2}   (A^T S_w A = I)
+      2. M = A^T S_b A (đối xứng) = V diag(lambda) V^T
+      3. W = A V, lấy k <= K-1 cột ứng với lambda lớn nhất.
+    S_w được cộng thêm reg * tr(S_w)/d * I để ổn định số khi suy biến.
+    """
+
+    def __init__(self, n_components=None, reg=1e-6):
         self.n_components = n_components
+        self.reg = reg
 
     def fit(self, X, y):
-        """TODO (TV2): ma trận tán xạ trong lớp, giữa các lớp, giải bài toán riêng suy rộng."""
-        raise NotImplementedError
+        X = np.asarray(X, dtype=np.float64)
+        y = np.asarray(y)
+        n, d = X.shape
+        self.classes_ = np.unique(y)
+        K = len(self.classes_)
+        self.mean_ = X.mean(axis=0)
+
+        Sw = np.zeros((d, d))
+        Sb = np.zeros((d, d))
+        for c in self.classes_:
+            Xc = X[y == c]
+            mu_c = Xc.mean(axis=0)
+            D = Xc - mu_c
+            Sw += D.T @ D
+            m = (mu_c - self.mean_)[:, None]
+            Sb += len(Xc) * (m @ m.T)
+
+        Sw += self.reg * np.trace(Sw) / d * np.eye(d)
+        l, U = np.linalg.eigh(Sw)
+        A = U / np.sqrt(l)                             # chia từng cột u_i cho sqrt(l_i)
+        lam, V = np.linalg.eigh(A.T @ Sb @ A)
+        order = np.argsort(lam)[::-1]
+        lam, V = lam[order], V[:, order]
+
+        k = min(self.n_components or K - 1, K - 1, d)
+        W = A @ V[:, :k]
+        W /= np.linalg.norm(W, axis=0)                 # chuẩn hoá cột về độ dài 1
+
+        pivot = np.argmax(np.abs(W), axis=0)           # cố định dấu
+        signs = np.sign(W[pivot, np.arange(k)])
+        signs[signs == 0] = 1.0
+        W *= signs
+
+        self.components_ = W.T                         # (k, d)
+        self.eigenvalues_ = lam[:k]                    # tỉ số Fisher theo từng trục
+        return self
 
     def transform(self, X):
-        raise NotImplementedError
+        return (np.asarray(X, dtype=np.float64) - self.mean_) @ self.components_.T
 
     def fit_transform(self, X, y):
         return self.fit(X, y).transform(X)
+
+
+class Fisherfaces:
+    """
+    Fisherfaces = PCA (n_pca chiều) rồi LDA. Với số mẫu n nhỏ hơn số chiều d, S_w suy biến (hạng <= n - K);
+    chiếu PCA xuống n_pca <= n - K chiều trước để S_w khả nghịch.
+    Mặc định n_pca = n - K, n_lda = K - 1.
+    """
+
+    def __init__(self, n_pca=None, n_lda=None, reg=1e-6):
+        self.n_pca = n_pca
+        self.n_lda = n_lda
+        self.reg = reg
+
+    def fit(self, X, y):
+        X = np.asarray(X, dtype=np.float64)
+        n = X.shape[0]
+        K = len(np.unique(y))
+        n_pca = self.n_pca if self.n_pca is not None else max(n - K, 1)
+        self.pca_ = PCA(n_pca).fit(X)
+        self.lda_ = LDA(self.n_lda, self.reg).fit(self.pca_.transform(X), y)
+        # Fisherface trong không gian pixel: w_pixel = w_lda^T P  (k, d)
+        self.components_ = self.lda_.components_ @ self.pca_.components_
+        return self
+
+    def transform(self, X):
+        return self.lda_.transform(self.pca_.transform(X))
+
+    def fit_transform(self, X, y):
+        return self.fit(X, y).transform(X)
+
+    def fisherfaces(self, img_shape, k=None):
+        """Top-k fisherface dạng ảnh (k, h, w) để trực quan hoá."""
+        k = len(self.components_) if k is None else k
+        return self.components_[:k].reshape(k, *img_shape)

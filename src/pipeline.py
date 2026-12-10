@@ -28,25 +28,28 @@ class FeaturePipeline:
         self.n_pca = n_pca
         self.n_lda = n_lda
 
-    def fit(self, X, y=None):
+    def fit_transform(self, X, y=None):
+        """Fit và biến đổi tập train trong một lượt (LBP chỉ tính một lần)."""
         if "lbp" in self.stream:
             self.lbp_ = LBPExtractor(self.img_shape, self.lbp_method, self.grid)
             X = self.lbp_.transform(X)
         if self.stream in ("pca", "lbp+pca"):
-            self.reducer_ = PCA(self.n_pca).fit(X)
-        elif self.stream == "lda":
-            self.reducer_ = Fisherfaces(self.n_pca, self.n_lda).fit(X, y)
-        else:
-            self.reducer_ = None
+            self.reducer_ = PCA(self.n_pca)
+            return self.reducer_.fit_transform(X)
+        if self.stream == "lda":
+            self.reducer_ = Fisherfaces(self.n_pca, self.n_lda)
+            return self.reducer_.fit_transform(X, y)
+        self.reducer_ = None
+        return X
+
+    def fit(self, X, y=None):
+        self.fit_transform(X, y)
         return self
 
     def transform(self, X):
         if "lbp" in self.stream:
             X = self.lbp_.transform(X)
         return X if self.reducer_ is None else self.reducer_.transform(X)
-
-    def fit_transform(self, X, y=None):
-        return self.fit(X, y).transform(X)
 
 
 class PipelineClassifier:
@@ -64,8 +67,8 @@ class PipelineClassifier:
 
     def fit(self, X, y):
         stream, img_shape, kw = self.pipe
-        self.pipe_ = FeaturePipeline(stream, img_shape, **kw).fit(X, y)
-        self.clf_ = self.make_clf().fit(self.pipe_.transform(X), y)
+        self.pipe_ = FeaturePipeline(stream, img_shape, **kw)
+        self.clf_ = self.make_clf().fit(self.pipe_.fit_transform(X, y), y)
         return self
 
     def predict(self, X):

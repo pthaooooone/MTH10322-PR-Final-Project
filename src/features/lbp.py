@@ -1,3 +1,5 @@
+from functools import lru_cache
+
 import numpy as np
 
 # 8 láng giềng (dy, dx), duyệt thuận chiều kim đồng hồ từ góc trên-trái; láng giềng thứ b ứng với bit b.
@@ -9,6 +11,7 @@ def _rotl8(v, r):
     return ((v << r) | (v >> (8 - r))) & 0xFF
 
 
+@lru_cache(maxsize=None)
 def _build_lut(method):
     """Bảng ánh xạ mã LBP 8 bit (0..255) -> nhãn bin, và số bin tương ứng."""
     codes = range(256)

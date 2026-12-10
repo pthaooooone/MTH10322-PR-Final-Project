@@ -35,8 +35,9 @@ class LDA:
             m = (mu_c - self.mean_)[:, None]
             Sb += len(Xc) * (m @ m.T)
 
-        Sw += self.reg * np.trace(Sw) / d * np.eye(d)
+        Sw += self.reg * max(np.trace(Sw) / d, 1e-12) * np.eye(d)
         l, U = np.linalg.eigh(Sw)
+        l = np.maximum(l, 1e-12)                       # sai số dấu phẩy động có thể cho l <= 0
         A = U / np.sqrt(l)                             # chia từng cột u_i cho sqrt(l_i)
         lam, V = np.linalg.eigh(A.T @ Sb @ A)
         order = np.argsort(lam)[::-1]
@@ -66,7 +67,8 @@ class Fisherfaces:
     """
     Fisherfaces = PCA (n_pca chiều) rồi LDA. Với số mẫu n nhỏ hơn số chiều d, S_w suy biến (hạng <= n - K);
     chiếu PCA xuống n_pca <= n - K chiều trước để S_w khả nghịch.
-    Mặc định n_pca = n - K, n_lda = K - 1.
+    Mặc định n_pca = n - K, n_lda = K - 1. n_pca lớn hơn n - K bị chặn về n - K, vì S_w suy biến
+    và reg khuếch đại nhiễu trong không gian hạt nhân (trị riêng Fisher vọt lên cỡ 1e6).
     """
 
     def __init__(self, n_pca=None, n_lda=None, reg=1e-6):
@@ -78,7 +80,8 @@ class Fisherfaces:
         X = np.asarray(X, dtype=np.float64)
         n = X.shape[0]
         K = len(np.unique(y))
-        n_pca = self.n_pca if self.n_pca is not None else max(n - K, 1)
+        max_pca = max(n - K, 1)                        # hạng của S_w tối đa n - K
+        n_pca = max_pca if self.n_pca is None else min(self.n_pca, max_pca)
         self.pca_ = PCA(n_pca).fit(X)
         self.lda_ = LDA(self.n_lda, self.reg).fit(self.pca_.transform(X), y)
         # Fisherface trong không gian pixel: w_pixel = w_lda^T P  (k, d)

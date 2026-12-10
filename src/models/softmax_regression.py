@@ -37,7 +37,7 @@ class SoftmaxRegression:
     def fit(self, X, y):
         rng = np.random.default_rng(self.seed)
         N, d = X.shape
-        self.classes_ = np.unique(y)
+        self.classes_, y = np.unique(y, return_inverse=True)   # ánh xạ nhãn bất kỳ về 0..K-1
         K = len(self.classes_)
         self.W = np.zeros((d, K), dtype=np.float64)
         self.b = np.zeros(K, dtype=np.float64)

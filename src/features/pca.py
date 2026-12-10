@@ -3,7 +3,7 @@ import numpy as np
 
 class PCA:
     """
-    PCA (Eigenfaces) qua SVD của dữ liệu đã trừ trung bình.
+    PCA (Eigenfaces) qua SVD của dữ liệu đã trừ trung bình (dùng dual trick khi số chiều d > số mẫu n).
     X_c = X - mean = U S V^T  =>  các cột của V là eigenvector của ma trận hiệp phương sai,
     phương sai thành phần k là S_k^2 / (n - 1).
 
@@ -18,7 +18,18 @@ class PCA:
         X = np.asarray(X, dtype=np.float64)
         n = X.shape[0]
         self.mean_ = X.mean(axis=0)
-        _, S, Vt = np.linalg.svd(X - self.mean_, full_matrices=False)
+        Xc = X - self.mean_
+        if Xc.shape[1] > n:
+            # Dual trick (Turk & Pentland): phân rã ma trận Gram Xc Xc^T (n x n) thay vì SVD (n x d).
+            # Xc Xc^T = U S^2 U^T  =>  V = Xc^T U / S. Bỏ các thành phần có S ~ 0 (hạng <= n - 1).
+            w, U = np.linalg.eigh(Xc @ Xc.T)
+            order = np.argsort(w)[::-1]
+            w, U = w[order], U[:, order]
+            keep = w > w[0] * 1e-12
+            S = np.sqrt(w[keep])
+            Vt = (Xc.T @ U[:, keep] / S).T
+        else:
+            _, S, Vt = np.linalg.svd(Xc, full_matrices=False)
 
         # Cố định dấu: thành phần có |giá trị| lớn nhất của mỗi vector luôn dương (kết quả lặp lại được)
         pivot = np.argmax(np.abs(Vt), axis=1)

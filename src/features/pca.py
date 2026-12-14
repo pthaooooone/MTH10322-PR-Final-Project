@@ -7,8 +7,9 @@ class PCA:
     X_c = X - mean = U S V^T  =>  các cột của V là eigenvector của ma trận hiệp phương sai,
     phương sai thành phần k là S_k^2 / (n - 1).
 
-    n_components: số nguyên (số chiều giữ lại), số thực trong (0, 1) (giữ đủ tỉ lệ phương sai đó),
-    hoặc None (giữ tất cả).
+    n_components: số nguyên >= 1 (số chiều giữ lại), số thực trong (0, 1] (giữ đủ tỉ lệ phương sai đó;
+    1.0 = giữ 100%), hoặc None (giữ tất cả). Số thành phần tối đa là min(n - 1, d): sau khi trừ trung bình,
+    hạng của dữ liệu không vượt quá n - 1.
     """
 
     def __init__(self, n_components=None):
@@ -25,11 +26,13 @@ class PCA:
             w, U = np.linalg.eigh(Xc @ Xc.T)
             order = np.argsort(w)[::-1]
             w, U = w[order], U[:, order]
-            keep = w > w[0] * 1e-12
+            keep = w > max(w[0], 0.0) * 1e-12
             S = np.sqrt(w[keep])
             Vt = (Xc.T @ U[:, keep] / S).T
         else:
             _, S, Vt = np.linalg.svd(Xc, full_matrices=False)
+            r = max(min(n - 1, Xc.shape[1]), 1)          # cùng quy ước với nhánh dual
+            S, Vt = S[:r], Vt[:r]
 
         # Cố định dấu: thành phần có |giá trị| lớn nhất của mỗi vector luôn dương (kết quả lặp lại được)
         pivot = np.argmax(np.abs(Vt), axis=1)
@@ -51,9 +54,13 @@ class PCA:
         nc = self.n_components
         if nc is None:
             return len(ratio)
-        if isinstance(nc, float) and 0 < nc < 1:
-            return int(np.searchsorted(np.cumsum(ratio), nc) + 1)
-        return int(min(nc, len(ratio)))
+        if isinstance(nc, (int, np.integer)) and not isinstance(nc, bool):
+            if nc < 1:
+                raise ValueError(f"n_components phải >= 1 (nhận {nc})")
+            return int(min(nc, len(ratio)))
+        if isinstance(nc, (float, np.floating)) and 0 < nc <= 1:
+            return int(min(np.searchsorted(np.cumsum(ratio), nc) + 1, len(ratio)))
+        raise ValueError(f"n_components phải là số nguyên >= 1 hoặc số thực trong (0, 1], nhận {nc!r}")
 
     def transform(self, X):
         return (np.asarray(X, dtype=np.float64) - self.mean_) @ self.components_.T
@@ -66,5 +73,5 @@ class PCA:
 
     def eigenfaces(self, img_shape, k=None):
         """Top-k eigenface dạng ảnh (k, h, w) để trực quan hoá."""
-        k = len(self.components_) if k is None else k
+        k = len(self.components_) if k is None else min(k, len(self.components_))
         return self.components_[:k].reshape(k, *img_shape)

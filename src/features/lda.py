@@ -23,6 +23,13 @@ class LDA:
         n, d = X.shape
         self.classes_ = np.unique(y)
         K = len(self.classes_)
+        if K < 2:
+            raise ValueError("LDA cần ít nhất 2 lớp")
+        nc = self.n_components
+        if nc is not None and (isinstance(nc, bool) or not isinstance(nc, (int, np.integer)) or nc < 1):
+            raise ValueError(f"n_components phải là số nguyên >= 1, nhận {nc!r}")
+        if self.reg < 0:
+            raise ValueError("reg phải >= 0")
         self.mean_ = X.mean(axis=0)
 
         Sw = np.zeros((d, d))
@@ -43,7 +50,7 @@ class LDA:
         order = np.argsort(lam)[::-1]
         lam, V = lam[order], V[:, order]
 
-        k = min(self.n_components or K - 1, K - 1, d)
+        k = min(K - 1 if self.n_components is None else self.n_components, K - 1, d)
         W = A @ V[:, :k]
         W /= np.linalg.norm(W, axis=0)                 # chuẩn hoá cột về độ dài 1
 
@@ -81,8 +88,10 @@ class Fisherfaces:
         n = X.shape[0]
         K = len(np.unique(y))
         max_pca = max(n - K, 1)                        # hạng của S_w tối đa n - K
-        n_pca = max_pca if self.n_pca is None else min(self.n_pca, max_pca)
-        self.pca_ = PCA(n_pca).fit(X)
+        self.pca_ = PCA(max_pca if self.n_pca is None else self.n_pca).fit(X)
+        if len(self.pca_.components_) > max_pca:       # n_pca kiểu int hay float đều bị chặn ở n - K
+            for name in ("components_", "explained_variance_", "explained_variance_ratio_"):
+                setattr(self.pca_, name, getattr(self.pca_, name)[:max_pca])
         self.lda_ = LDA(self.n_lda, self.reg).fit(self.pca_.transform(X), y)
         # Fisherface trong không gian pixel: w_pixel = w_lda^T P  (k, d)
         self.components_ = self.lda_.components_ @ self.pca_.components_
@@ -96,5 +105,5 @@ class Fisherfaces:
 
     def fisherfaces(self, img_shape, k=None):
         """Top-k fisherface dạng ảnh (k, h, w) để trực quan hoá."""
-        k = len(self.components_) if k is None else k
+        k = len(self.components_) if k is None else min(k, len(self.components_))
         return self.components_[:k].reshape(k, *img_shape)

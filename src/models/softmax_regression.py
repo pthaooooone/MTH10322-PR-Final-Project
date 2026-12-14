@@ -2,14 +2,20 @@ import numpy as np
 
 
 class SoftmaxRegression:
-    """Softmax Regression với mini-batch SGD và L2 regularization."""
+    """Softmax Regression với mini-batch SGD và L2 regularization.
 
-    def __init__(self, lr=0.1, max_epochs=20, batch_size=128, lam=1e-3, seed=42):
+    standardize=True: chuẩn hoá từng đặc trưng (trừ trung bình, chia độ lệch chuẩn) với mean/std tính
+    CHỈ trên tập train của lần fit; đặc trưng hằng trên train giữ nguyên thang (sd = 1) để tránh nổ số.
+    Mặc định False để giữ đúng bản của đồ án giữa kỳ.
+    """
+
+    def __init__(self, lr=0.1, max_epochs=20, batch_size=128, lam=1e-3, seed=42, standardize=False):
         self.lr = lr
         self.max_epochs = max_epochs
         self.batch_size = batch_size
         self.lam = lam
         self.seed = seed
+        self.standardize = standardize
 
     def _softmax(self, z):
         z = z - z.max(axis=1, keepdims=True)
@@ -35,6 +41,12 @@ class SoftmaxRegression:
         return loss, grad_W, grad_b
 
     def fit(self, X, y):
+        X, y = np.asarray(X, dtype=np.float64), np.asarray(y)
+        if self.standardize:
+            self.mu_ = X.mean(axis=0)
+            self.sd_ = X.std(axis=0)
+            self.sd_[self.sd_ < 1e-8] = 1.0
+            X = (X - self.mu_) / self.sd_
         rng = np.random.default_rng(self.seed)
         N, d = X.shape
         self.classes_, y = np.unique(y, return_inverse=True)   # ánh xạ nhãn bất kỳ về 0..K-1
@@ -56,5 +68,8 @@ class SoftmaxRegression:
         return self
 
     def predict(self, X):
+        X = np.asarray(X, dtype=np.float64)
+        if self.standardize:
+            X = (X - self.mu_) / self.sd_
         logits = X @ self.W + self.b
         return self.classes_[np.argmax(logits, axis=1)]

@@ -90,7 +90,7 @@ def test_pca_variance_ratio_option_and_small_n():
     X = np.random.default_rng(6).standard_normal((20, 50))   # n < d
     p = PCA(0.9).fit(X)
     assert p.explained_variance_ratio_.sum() >= 0.9
-    assert PCA(100).fit(X).components_.shape[0] == 20       # bị chặn bởi min(n, d)
+    assert PCA(100).fit(X).components_.shape[0] == 19   # hạng sau khi trừ trung bình <= n - 1
 
 
 # ---------------- LDA / Fisherfaces ----------------
@@ -125,3 +125,120 @@ def test_pipeline_streams_classify(stream):
     pipe = FeaturePipeline(stream, (32, 32), grid=(4, 4), n_pca=20).fit(X[tr], y[tr])
     acc = np.mean(KNN(1).fit(pipe.transform(X[tr]), y[tr]).predict(pipe.transform(X[~tr])) == y[~tr])
     assert acc >= 0.8
+
+
+# ---------------- Bổ sung: đối chiếu scikit-learn, dual PCA, độ bền số ----------------
+def test_pca_dual_matches_primal_and_sklearn():
+    X = np.random.default_rng(11).standard_normal((30, 200))          # d > n: đường dual
+    ours, ref = PCA(10).fit(X), SkPCA(10, svd_solver="full").fit(X)
+    assert np.allclose(ours.explained_variance_, ref.explained_variance_)
+    assert np.allclose(np.abs(ours.components_), np.abs(ref.components_), atol=1e-8)
+    assert np.allclose(ours.components_ @ ours.components_.T, np.eye(10), atol=1e-10)
+
+
+def test_lda_matches_sklearn_eigen_solver():
+    from sklearn.discriminant_analysis import LinearDiscriminantAnalysis as SkLDA
+    rng = np.random.default_rng(12)
+    X = np.concatenate([rng.standard_normal((50, 6)) + m for m in (np.zeros(6), [3, 0, 0, 0, 0, 0], [0, 3, 1, 0, 0, 0])])
+    y = np.repeat([0, 1, 2], 50)
+    ours = LDA(reg=0).fit(X, y)
+    ref = SkLDA(solver="eigen", n_components=2).fit(X, y)
+    # explained_variance_ratio_ của sklearn = trị riêng Fisher đã chuẩn hoá
+    assert np.allclose(ours.eigenvalues_ / ours.eigenvalues_.sum(), ref.explained_variance_ratio_[:2], atol=1e-8)
+    # cùng không gian con: hướng của từng trục trùng nhau (sai khác dấu/thang)
+    w_ref = ref.scalings_[:, :2] / np.linalg.norm(ref.scalings_[:, :2], axis=0)
+    assert np.allclose(np.abs(np.sum(ours.components_.T * w_ref, axis=0)), 1.0, atol=1e-6)
+
+
+def test_lda_degenerate_inputs_do_not_crash():
+    Z = LDA().fit(np.ones((6, 4)), np.array([0, 0, 0, 1, 1, 1])).transform(np.ones((2, 4)))
+    assert np.all(np.isfinite(Z))
+
+
+def test_fisherfaces_clamps_n_pca():
+    X, y = make_faces(5, 6, (10, 10))                                  # n=30, K=5 -> n-K=25
+    ff = Fisherfaces(n_pca=29).fit(X, y)
+    assert ff.pca_.components_.shape[0] == 25
+    assert np.allclose(ff.lda_.eigenvalues_, Fisherfaces(n_pca=25).fit(X, y).lda_.eigenvalues_)
+
+
+def test_lbp_pipeline_computes_lbp_once(monkeypatch):
+    import src.features.lbp as lbp_mod
+    calls = []
+    orig = lbp_mod.LBPExtractor.transform
+    monkeypatch.setattr(lbp_mod.LBPExtractor, "transform", lambda self, X: calls.append(1) or orig(self, X))
+    X, y = make_faces(3, 4)
+    FeaturePipeline("lbp+pca", (32, 32), grid=(2, 2), n_pca=5).fit_transform(X, y)
+    assert len(calls) == 1
+
+
+def test_pca_component_count_convention():
+    rng = np.random.default_rng(20)
+    for n, d in [(20, 50), (50, 20), (20, 20)]:
+        assert PCA().fit(rng.random((n, d))).components_.shape[0] == min(n - 1, d)
+
+
+def test_pca_n_components_validation():
+    X = np.random.default_rng(21).random((30, 12))
+    assert PCA(1.0).fit(X).components_.shape[0] == 12            # float 1.0 = 100% phương sai
+    assert PCA(1).fit(X).components_.shape[0] == 1                # int 1 = 1 chiều
+    for bad in (0, -1, -0.5, 1.5):
+        with pytest.raises(ValueError):
+            PCA(bad).fit(X)
+
+
+def test_eigenfaces_and_fisherfaces_k_clamped():
+    X, y = make_faces(3, 6, (8, 8))
+    assert PCA(5).fit(X).eigenfaces((8, 8), k=16).shape == (5, 8, 8)
+    assert Fisherfaces().fit(X, y).fisherfaces((8, 8), k=16).shape == (2, 8, 8)
+
+
+def test_fisherfaces_float_n_pca_clamped():
+    X, y = make_faces(5, 6, (10, 10))
+    ff = Fisherfaces(n_pca=0.999).fit(X, y)
+    assert ff.pca_.components_.shape[0] <= 25
+
+
+def test_lda_parameter_validation():
+    X, y = make_faces(3, 6, (6, 6))
+    with pytest.raises(ValueError):
+        LDA(n_components=0).fit(X, y)
+    with pytest.raises(ValueError):
+        LDA().fit(X, np.zeros(len(y), dtype=int))
+
+
+def test_lbp_lut_is_read_only():
+    assert not _build_lut("uniform")[0].flags.writeable
+
+
+def test_lbp_stream_fit_does_not_compute_lbp(monkeypatch):
+    import src.features.lbp as lbp_mod
+    calls = []
+    orig = lbp_mod.LBPExtractor.transform
+    monkeypatch.setattr(lbp_mod.LBPExtractor, "transform", lambda self, X: calls.append(1) or orig(self, X))
+    X, y = make_faces(3, 4)
+    pipe = FeaturePipeline("lbp", (32, 32), grid=(2, 2)).fit(X, y)
+    assert calls == [] and pipe.transform(X).shape[0] == len(y)
+
+
+def test_fisherfaces_variance_arrays_clamped_together():
+    X, y = make_faces(5, 6, (10, 10))
+    ff = Fisherfaces(n_pca=29).fit(X, y)
+    assert len(ff.pca_.components_) == len(ff.pca_.explained_variance_) == len(ff.pca_.explained_variance_ratio_) == 25
+
+
+@pytest.mark.parametrize("stream", STREAMS)
+def test_pipeline_accepts_3d_input(stream):
+    X, y = make_faces(3, 8)
+    pipe = FeaturePipeline(stream, (32, 32), grid=(2, 2), n_pca=10).fit(X, y)
+    Z2 = pipe.transform(X)
+    Z3 = pipe.transform(X.reshape(-1, 32, 32))
+    assert np.allclose(Z2, Z3)
+    assert np.allclose(FeaturePipeline(stream, (32, 32), grid=(2, 2), n_pca=10).fit_transform(X.reshape(-1, 32, 32), y), Z2)
+
+
+def test_lda_rejects_non_integer_components_and_negative_reg():
+    X, y = make_faces(3, 6, (6, 6))
+    for kw in ({"n_components": 1.5}, {"n_components": True}, {"reg": -1.0}):
+        with pytest.raises(ValueError):
+            LDA(**kw).fit(X, y)

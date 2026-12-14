@@ -1,3 +1,5 @@
+import numpy as np
+
 from .features.lbp import LBPExtractor
 from .features.pca import PCA
 from .features.lda import Fisherfaces
@@ -28,11 +30,18 @@ class FeaturePipeline:
         self.n_pca = n_pca
         self.n_lda = n_lda
 
+    @staticmethod
+    def _flat_if_images(X):
+        X = np.asarray(X)
+        return X.reshape(len(X), -1) if X.ndim == 3 else X   # (n, h, w) -> (n, h*w) cho luồng pca/lda
+
     def fit_transform(self, X, y=None):
-        """Fit và biến đổi tập train trong một lượt (LBP chỉ tính một lần)."""
+        """Fit và biến đổi tập train trong một lượt (LBP chỉ tính một lần). X: (n, h*w) hoặc (n, h, w)."""
         if "lbp" in self.stream:
             self.lbp_ = LBPExtractor(self.img_shape, self.lbp_method, self.grid)
             X = self.lbp_.transform(X)
+        else:
+            X = self._flat_if_images(X)
         if self.stream in ("pca", "lbp+pca"):
             self.reducer_ = PCA(self.n_pca)
             return self.reducer_.fit_transform(X)
@@ -43,12 +52,18 @@ class FeaturePipeline:
         return X
 
     def fit(self, X, y=None):
-        self.fit_transform(X, y)
+        if self.stream == "lbp":                       # không có tham số học: khỏi tính LBP
+            self.lbp_ = LBPExtractor(self.img_shape, self.lbp_method, self.grid)
+            self.reducer_ = None
+        else:
+            self.fit_transform(X, y)                   # với train nên gọi thẳng fit_transform
         return self
 
     def transform(self, X):
         if "lbp" in self.stream:
             X = self.lbp_.transform(X)
+        else:
+            X = self._flat_if_images(X)
         return X if self.reducer_ is None else self.reducer_.transform(X)
 
 

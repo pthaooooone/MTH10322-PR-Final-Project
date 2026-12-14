@@ -11,8 +11,7 @@ def _rotl8(v, r):
     return ((v << r) | (v >> (8 - r))) & 0xFF
 
 
-@lru_cache(maxsize=None)
-def _build_lut(method):
+def _build_lut_raw(method):
     """Bảng ánh xạ mã LBP 8 bit (0..255) -> nhãn bin, và số bin tương ứng."""
     codes = range(256)
     if method == "basic":
@@ -39,6 +38,13 @@ def _build_lut(method):
         return lut, 10
 
     raise ValueError(f"method phải thuộc {{'basic','uniform','ri','riu2'}}, nhận được {method!r}")
+
+
+@lru_cache(maxsize=None)
+def _build_lut(method):
+    lut, n_bins = _build_lut_raw(method)
+    lut.setflags(write=False)                          # bảng dùng chung qua cache: không cho sửa nhầm
+    return lut, n_bins
 
 
 def lbp_basic(img):

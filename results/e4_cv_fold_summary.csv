@@ -1,0 +1,6 @@
+Fold,Số mẫu Train,Số mẫu Val,Số lớp có mặt ở Train,Số lớp có mặt ở Val,Ngưỡng chặn Fisherfaces (n_train_fold - K)
+Fold 1,256,64,40,40,216
+Fold 2,256,64,40,40,216
+Fold 3,256,64,40,40,216
+Fold 4,256,64,40,40,216
+Fold 5,256,64,40,40,216

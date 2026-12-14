@@ -11,7 +11,7 @@ def _log_sum_exp(a, axis=1):
 
     Trừ max trước khi lấy exp để tránh underflow: với 100 chiều, log-likelihood có thể
     cỡ -1000, mà exp(-1000) = 0 trong float64 -> log(0) = -inf.
-    
+
     Tham số:
         a: mảng đầu vào
         axis: trục để tính logsumexp
@@ -24,7 +24,7 @@ def _log_sum_exp(a, axis=1):
 def _chol(S):
     """
     Cholesky có 'jitter' tự tăng nếu ma trận gần suy biến.
-    
+
     Tham số:
         S: ma trận hiệp phương sai (d, d)
     Trả về:
@@ -96,7 +96,7 @@ class GMM:
                 spherical: (K,)  -> Sigma_k = covs[k] * I_d
                 diag: (K, d)     -> Sigma_k = diag(covs[k])
                 full: (K, d, d)  -> Sigma_k = covs[k]
-        Trả về: 
+        Trả về:
             out: (n, K) log N(x_i | mu_k, Sigma_k)
         """
         n, d = X.shape
@@ -129,7 +129,7 @@ class GMM:
             X: (n, d) dữ liệu
             R: (n, K) trách nhiệm p(k | x_i)
             reg: cộng vào đường chéo hiệp phương sai để tránh suy biến
-        Trả về: 
+        Trả về:
             (weights, means, covs). Cộng 1e-10 vào N_k để không chia cho 0 khi thành phần rỗng.
         """
         n, d = X.shape
@@ -153,11 +153,11 @@ class GMM:
         Bước E: trách nhiệm R[i,k] = p(k | x_i) = pi_k N(x_i|k) / sum_j pi_j N(x_i|j) (quy tắc Bayes).
 
         Tính trong không gian log rồi trừ log-evidence để R mỗi hàng có tổng bằng 1.
-        
+
         Tham số:
             X: (n, d) dữ liệu
             params: (weights, means, covs)
-        Trả về: 
+        Trả về:
             (R (n, K), tổng log-likelihood).
         """
         weights, means, covs = params

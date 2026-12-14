@@ -4,7 +4,7 @@ import numpy as np
 def _sq_dist(X, C):
     """
     Bình phương khoảng cách Euclid từ mọi điểm trong X tới mọi tâm trong C.
-    
+
     Dùng khai triển ||x - c||^2 = ||x||^2 - 2 x.c + ||c||^2 để tính cả ma trận
     bằng một phép nhân ma trận, thay vì vòng lặp n*m lần.
 
@@ -22,8 +22,8 @@ def _kmeans_pp_init(X, n_clusters, rng):
     """
     Khởi tạo tâm cụm bằng k-means++ (Arthur & Vassilvitskii, 2007), greedy.
 
-    Chọn ngẫu nhiên đều trong X, mỗi tâm kế tiếp: rút n_local ứng viên với xác suất ∝ D(x)^2, 
-    trong đó D(x) là khoảng cách từ x tới tâm gần nhất đã chọn; 
+    Chọn ngẫu nhiên đều trong X, mỗi tâm kế tiếp: rút n_local ứng viên với xác suất ∝ D(x)^2,
+    trong đó D(x) là khoảng cách từ x tới tâm gần nhất đã chọn;
     rồi giữ ứng viên làm tổng D^2 của toàn bộ dữ liệu nhỏ nhất.
 
     Tham số:
@@ -41,7 +41,7 @@ def _kmeans_pp_init(X, n_clusters, rng):
     for j in range(1, n_clusters):
         total = closest.sum()
         p = closest / total if total > 0 else np.full(n, 1.0 / n)
-        cand = rng.choice(n, size=n_local, p=p)       # chỉ số n_local ứng viên để chọn 
+        cand = rng.choice(n, size=n_local, p=p)       # chỉ số n_local ứng viên để chọn
         d_cand = np.minimum(closest[:, None], _sq_dist(X, X[cand]))   # (n, n_local)
         best = d_cand.sum(0).argmin()                 # ứng viên làm giảm tổng D^2 nhiều nhất
         C[j] = X[cand[best]]
@@ -90,7 +90,6 @@ class KMeans:
             X       : (n, d) dữ liệu
             rng     : numpy.random.Generator
             tol_abs : ngưỡng tuyệt đối để dừng
-            
         Trả về: (centers, labels, inertia, n_iter)
             inertia = tổng bình phương khoảng cách từ mỗi điểm tới tâm của nó.
         """
@@ -126,11 +125,11 @@ class KMeans:
             raise ValueError("X phải là mảng 2 chiều (n_samples, n_features).")
         if not (1 <= self.n_clusters <= len(X)):
             raise ValueError(f"n_clusters={self.n_clusters} không hợp lệ cho {len(X)} mẫu.")
-        
+
         rng = np.random.default_rng(self.seed)
         tol_abs = self.tol * float(np.mean(X.var(axis=0)))
         best = None
-        
+
         for _ in range(self.n_init):
             r = self._run(X, rng, tol_abs)
             if best is None or r[2] < best[2]:

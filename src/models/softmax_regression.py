@@ -10,6 +10,14 @@ class SoftmaxRegression:
     """
 
     def __init__(self, lr=0.1, max_epochs=20, batch_size=128, lam=1e-3, seed=42, standardize=False):
+        if isinstance(lr, bool) or lr <= 0:
+            raise ValueError(f"lr phải > 0, nhận {lr!r}")
+        if isinstance(max_epochs, bool) or not isinstance(max_epochs, (int, np.integer)) or max_epochs < 1:
+            raise ValueError(f"max_epochs phải là số nguyên >= 1, nhận {max_epochs!r}")
+        if isinstance(batch_size, bool) or not isinstance(batch_size, (int, np.integer)) or batch_size < 1:
+            raise ValueError(f"batch_size phải là số nguyên >= 1, nhận {batch_size!r}")
+        if isinstance(lam, bool) or lam < 0:
+            raise ValueError(f"lam phải >= 0, nhận {lam!r}")
         self.lr = lr
         self.max_epochs = max_epochs
         self.batch_size = batch_size

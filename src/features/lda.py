@@ -51,8 +51,7 @@ class LDA:
         lam, V = lam[order], V[:, order]
 
         k = min(K - 1 if self.n_components is None else self.n_components, K - 1, d)
-        W = A @ V[:, :k]
-        W /= np.linalg.norm(W, axis=0)                 # chuẩn hoá cột về độ dài 1
+        W = A @ V[:, :k]                               # giữ thang chuẩn làm trắng W^T S_w W = I
 
         pivot = np.argmax(np.abs(W), axis=0)           # cố định dấu
         signs = np.sign(W[pivot, np.arange(k)])
@@ -76,6 +75,9 @@ class Fisherfaces:
     chiếu PCA xuống n_pca <= n - K chiều trước để S_w khả nghịch.
     Mặc định n_pca = n - K, n_lda = K - 1. n_pca lớn hơn n - K bị chặn về n - K, vì S_w suy biến
     và reg khuếch đại nhiễu trong không gian hạt nhân (trị riêng Fisher vọt lên cỡ 1e6).
+    Lưu ý thực hành: khi dùng kết hợp k-NN (không chuẩn hóa từng chiều), tránh để n_pca=None (n - K)
+    hoặc quá sát n - K vì phép làm trắng S_w khuếch đại các phương sai nhỏ; nên chọn n_pca vừa phải
+    (ví dụ n_pca=100 trên ORL) hoặc dùng bộ phân lớp có chuẩn hóa đặc trưng như SoftmaxRegression.
     """
 
     def __init__(self, n_pca=None, n_lda=None, reg=1e-6):

@@ -136,3 +136,15 @@ def test_softmax_standardize_stats_from_train_only():
     assert np.allclose(m.mu_, X.mean(0))
     m.predict(X + 100)                                            # predict không đổi thống kê
     assert np.allclose(m.mu_, X.mean(0))
+
+
+def test_knn_rejects_bool_k():
+    for bad in (True, False):
+        with pytest.raises(ValueError):
+            KNN(k=bad)
+
+
+def test_softmax_parameter_validation():
+    for kw in ({"lr": 0}, {"lr": -0.1}, {"lam": -1e-3}, {"max_epochs": 0}, {"batch_size": 0}, {"max_epochs": True}):
+        with pytest.raises(ValueError):
+            SoftmaxRegression(**kw)

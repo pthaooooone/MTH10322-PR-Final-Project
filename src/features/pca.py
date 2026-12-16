@@ -28,7 +28,7 @@ class PCA:
             w, U = w[order], U[:, order]
             keep = w > max(w[0], 0.0) * 1e-12
             if not np.any(keep):
-                # Ma tr?n h?ng s? (Xc = 0): gi? t?i thi?u 1 th?nh ph?n nh? nh?nh primal
+                # Ma trận hằng số (Xc = 0): giữ tối thiểu 1 thành phần như nhánh primal
                 _, S, Vt = np.linalg.svd(Xc, full_matrices=False)
                 S, Vt = S[:1], Vt[:1]
             else:

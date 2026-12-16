@@ -34,7 +34,7 @@ class KNN:
     """
 
     def __init__(self, k=1, metric="euclidean", weights="uniform"):
-        if not isinstance(k, (int, np.integer)) or k < 1:
+        if isinstance(k, bool) or not isinstance(k, (int, np.integer)) or k < 1:
             raise ValueError(f"k phải là số nguyên >= 1, nhận {k!r}")
         if metric not in ("euclidean", "manhattan", "cosine", "chi2"):
             raise ValueError(f"metric không hợp lệ: {metric!r}")

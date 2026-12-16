@@ -146,8 +146,9 @@ def test_lda_matches_sklearn_eigen_solver():
     # explained_variance_ratio_ của sklearn = trị riêng Fisher đã chuẩn hoá
     assert np.allclose(ours.eigenvalues_ / ours.eigenvalues_.sum(), ref.explained_variance_ratio_[:2], atol=1e-8)
     # cùng không gian con: hướng của từng trục trùng nhau (sai khác dấu/thang)
+    w_ours = ours.components_.T / np.linalg.norm(ours.components_.T, axis=0)
     w_ref = ref.scalings_[:, :2] / np.linalg.norm(ref.scalings_[:, :2], axis=0)
-    assert np.allclose(np.abs(np.sum(ours.components_.T * w_ref, axis=0)), 1.0, atol=1e-6)
+    assert np.allclose(np.abs(np.sum(w_ours * w_ref, axis=0)), 1.0, atol=1e-6)
 
 
 def test_lda_degenerate_inputs_do_not_crash():
@@ -242,3 +243,20 @@ def test_lda_rejects_non_integer_components_and_negative_reg():
     for kw in ({"n_components": 1.5}, {"n_components": True}, {"reg": -1.0}):
         with pytest.raises(ValueError):
             LDA(**kw).fit(X, y)
+
+
+def test_fisherfaces_constant_input_high_dim():
+    X = np.ones((6, 20))
+    y = np.array([0, 0, 0, 1, 1, 1])
+    Z = Fisherfaces().fit(X, y).transform(np.ones((2, 20)))
+    assert Z.shape == (2, 1) and np.all(np.isfinite(Z))
+
+
+def test_lda_whitened_within_class_covariance():
+    rng = np.random.default_rng(31)
+    X = np.concatenate([rng.standard_normal((40, 5)) + m for m in ([0] * 5, [3, 0, 0, 0, 0], [0, 3, 1, 0, 0])])
+    y = np.repeat([0, 1, 2], 40)
+    lda = LDA(reg=0).fit(X, y)
+    Sw = sum((X[y == c] - X[y == c].mean(0)).T @ (X[y == c] - X[y == c].mean(0)) for c in range(3))
+    W = lda.components_.T
+    assert np.allclose(W.T @ Sw @ W, np.eye(2), atol=1e-8)

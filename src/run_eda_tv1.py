@@ -1,6 +1,6 @@
-"""Script chạy toàn bộ pipeline TV1: tải dữ liệu, tiền xử lý, chia tập, lưu artifacts và vẽ EDA.
+"""Script chay toan bo pipeline TV1: tai du lieu, tien xu ly, chia tap, luu artifacts va ve EDA.
 
-Chạy từ thư mục gốc repository:
+Chay tu thu muc goc repository:
     python -m src.run_eda_tv1
 """
 
@@ -23,7 +23,7 @@ from src.preprocessing import FaceAligner, preprocess_images, preprocess_with_co
 
 
 def _plot_sample_faces(raw_images, eq_images, y, out_path):
-    """Vẽ lưới 3×5 so sánh ảnh gốc, ảnh sau cân bằng sáng và histogram cường độ."""
+    """Ve luoi 3x5 so sanh anh goc, anh sau Histogram Equalization va histogram cuong do."""
     n_classes = len(np.unique(y))
     if n_classes >= 39:
         selected_classes = [0, 5, 12, 24, 38]
@@ -43,7 +43,7 @@ def _plot_sample_faces(raw_images, eq_images, y, out_path):
         raw_img = raw_images[idx].astype(np.float64) / 255.0
         eq_img = eq_images[idx]
 
-        # Hàng 0: Ảnh gốc
+        # Hang 0: anh goc
         ax0 = axes[0, col]
         ax0.imshow(raw_img, cmap="gray", vmin=0.0, vmax=1.0)
         ax0.set_title(f"Subject s{cls_id + 1}", fontsize=11, fontweight="bold")
@@ -52,7 +52,7 @@ def _plot_sample_faces(raw_images, eq_images, y, out_path):
         if col == 0:
             ax0.set_ylabel("Ảnh gốc", fontsize=11, fontweight="bold")
 
-        # Hàng 1: Ảnh sau Histogram Equalization
+        # Hang 1: anh sau Histogram Equalization
         ax1 = axes[1, col]
         ax1.imshow(eq_img, cmap="gray", vmin=0.0, vmax=1.0)
         ax1.set_xticks([])
@@ -60,7 +60,7 @@ def _plot_sample_faces(raw_images, eq_images, y, out_path):
         if col == 0:
             ax1.set_ylabel("Sau căn chỉnh + HE", fontsize=11, fontweight="bold")
 
-        # Hàng 2: Histogram cường độ sáng trước/sau
+        # Hang 2: histogram cuong do sang truoc/sau
         ax2 = axes[2, col]
         bins = np.linspace(0.0, 1.0, 33)
         ax2.hist(raw_img.ravel(), bins=bins, alpha=0.55, color="#4C72B0", label="Gốc", density=True)
@@ -80,7 +80,7 @@ def _plot_sample_faces(raw_images, eq_images, y, out_path):
 
 
 def _plot_class_distribution(y, train_idx, test_idx, out_path):
-    """Vẽ biểu đồ phân bố số lượng ảnh train/test theo từng lớp (40 người)."""
+    """Ve bieu do phan bo so luong anh train/test theo tung lop (40 nguoi)."""
     classes = np.unique(y)
     train_counts = np.array([np.sum(y[train_idx] == c) for c in classes])
     test_counts = np.array([np.sum(y[test_idx] == c) for c in classes])
@@ -118,7 +118,7 @@ def _plot_class_distribution(y, train_idx, test_idx, out_path):
 
 
 def _plot_alignment(raw_imgs, aligned_imgs, shifts, max_shift, out_path):
-    """Khuôn mặt trung bình trước/sau căn chỉnh và phân bố độ dịch (dy, dx)."""
+    """Ve khuon mat trung binh truoc/sau can chinh va phan bo do dich (dy, dx)."""
     raw = raw_imgs.astype(np.float64)
     fig, axes = plt.subplots(1, 4, figsize=(15, 3.8), dpi=200)
     axes[0].imshow(raw.mean(axis=0), cmap="gray")
@@ -143,16 +143,16 @@ def _plot_alignment(raw_imgs, aligned_imgs, shifts, max_shift, out_path):
 
 
 def _pairwise_sq_dists(A, B):
-    """Bình phương khoảng cách Euclid ||a||^2 + ||b||^2 - 2ab, kích thước (len(A), len(B))."""
+    """Binh phuong khoang cach Euclidean ||a||^2 + ||b||^2 - 2ab, kich thuoc (len(A), len(B))."""
     d = (A * A).sum(axis=1)[:, None] + (B * B).sum(axis=1)[None, :] - 2.0 * (A @ B.T)
     return np.maximum(d, 0.0)
 
 
 def _pixel_1nn_ablation(images, y, n_repeats=10):
-    """Ablation 2x2 với 1-NN trên pixel: (không/có căn chỉnh) x (không/có cân bằng sáng).
+    """Ablation 2x2 voi 1-NN tren pixel: (khong/co align) x (khong/co Histogram Equalization).
 
-    Mỗi seed: khuôn mặt tham chiếu của bước căn chỉnh chỉ ước lượng từ phần train của seed đó.
-    Chỉ để biện luận cho bước tiền xử lý trong báo cáo, không phải kết quả chính của đồ án.
+    Moi seed: reference cua FaceAligner chi fit tren phan train cua seed do de tranh data leakage.
+    Chi dung de bien luan cho buoc tien xu ly, khong phai ket qua chinh cua do an.
     """
     gray_base = preprocess_images(images, size=config.IMG_SIZE, equalize=False, flatten=False, align=False) * 255.0
     X_raw = np.clip(gray_base / 255.0, 0.0, 1.0).reshape(len(images), -1)
@@ -195,15 +195,14 @@ def main():
     artifacts_dir = Path(config.ARTIFACTS_DIR)
     figures_dir = Path(config.FIGURES_DIR)
 
-    # 1. Tải dataset và tạo tập mẫu tái lặp
+    # 1. Tai dataset va tao tap mau tai lap
     images, y = load_dataset(raw_dir, auto_download=True)
     create_sample_dataset(raw_dir, sample_dir, n_subjects=config.SAMPLE_N_SUBJECTS)
 
-    # 2. Chia tập Stratified Train/Test TRƯỚC (chỉ phụ thuộc nhãn) để bước căn chỉnh chỉ ước lượng
-    #    khuôn mặt tham chiếu từ tập train, không để thông tin tập test lọt vào tiền xử lý
+    # 2. Luu y chong data leakage: chia train/test TRUOC de FaceAligner chi fit tren train_idx
     train_idx, test_idx = split_indices(y, test_ratio=config.TEST_RATIO, seed=config.SEED)
 
-    # 3. Tiền xử lý: bản 2D (n, h, w) cho LBP và bản phẳng (n, d) cho PCA/LDA/Phân cụm
+    # 3. Tien xu ly: ban 2D (n, h, w) cho LBP va ban phang (n, d) cho PCA/LDA/Clustering
     images_preprocessed = preprocess_with_config(images, fit_idx=train_idx, flatten=False)
     X = images_preprocessed.reshape(images_preprocessed.shape[0], -1)
     saved_paths = save_processed_artifacts(
@@ -215,10 +214,10 @@ def main():
         artifacts_dir=artifacts_dir,
     )
 
-    # 4. Kiểm tra 5-fold Stratified CV trên tập train
+    # 4. Kiem tra 5-fold Stratified CV tren tap train
     cv_splits = stratified_kfold_indices(y[train_idx], n_folds=config.N_FOLDS, seed=config.SEED)
 
-    # 5. In thống kê EDA
+    # 5. In thong ke EDA
     n_classes = len(np.unique(y))
     counts_per_class = np.bincount(y)
     raw_norm = images.astype(np.float64) / 255.0
@@ -240,7 +239,7 @@ def main():
     print(f"Stratified {config.N_FOLDS}-Fold CV : {[len(v) for _, v in cv_splits]} mau validation/fold")
     print("Artifacts da luu     :", ", ".join(str(p) for p in saved_paths.values()))
 
-    # 5b. Khảo sát tác động của căn chỉnh (dùng cho phần Dữ liệu / Thí nghiệm của báo cáo)
+    # 5b. Khao sat tac dong cua can chinh khuon mat
     gray_resized = preprocess_images(
         images, size=config.IMG_SIZE, equalize=False, flatten=False, align=False
     ) * 255.0
@@ -252,7 +251,7 @@ def main():
     for name, (m, sd) in ablation.items():
         print(f"1-NN pixel [{name:<36}]: {m:.4f} ± {sd:.4f}")
 
-    # 6. Vẽ và lưu các biểu đồ EDA
+    # 6. Ve va luu cac bieu do EDA
     fig_faces = figures_dir / "eda_sample_faces.png"
     fig_dist = figures_dir / "eda_class_distribution.png"
     _plot_sample_faces(images, images_preprocessed, y, fig_faces)

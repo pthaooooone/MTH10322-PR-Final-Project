@@ -1,9 +1,9 @@
-"""Tải dataset, chia tập và lưu/tải artifacts (TV1).
+"""Tai dataset, chia tap va luu/tai artifacts (TV1).
 
-Quy ước giao diện cho cả nhóm:
-- images: mảng (n, h, w), ảnh xám
-- y: mảng (n,), nhãn nguyên 0..K-1
-- train_idx, test_idx lưu thành .npy để mọi module dùng chung một cách chia tập
+Quy uoc giao dien dung chung cho ca nhom (TV1 -> TV2, TV3):
+- images: mang (n, h, w), anh xam
+- y: mang (n,), nhan nguyen 0..K-1
+- train_idx, test_idx luu thanh .npy de moi module dung chung mot cach chia tap
 """
 
 from pathlib import Path
@@ -17,13 +17,13 @@ IMAGE_EXTENSIONS = {".png", ".pgm", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}
 
 
 def _natural_sort_key(text: str) -> list[int | str]:
-    """Tạo khóa sắp xếp tự nhiên để 's2' đứng trước 's10'."""
+    """Tao khoa sap xep tu nhien de 's2' dung truoc 's10' thay vi sap xep theo chuoi."""
     parts = re.split(r"(\d+)", text)
     return [int(p) if p.isdigit() else p.lower() for p in parts]
 
 
 def _list_subject_dirs(root: Path) -> list[Path]:
-    """Liệt kê các thư mục con đại diện cho từng người theo thứ tự tự nhiên."""
+    """Liet ke cac thu muc con dai dien cho tung nguoi theo thu tu tu nhien."""
     if not root.exists():
         return []
     dirs = [d for d in root.iterdir() if d.is_dir() and not d.name.startswith(".")]
@@ -35,14 +35,14 @@ def _list_subject_dirs(root: Path) -> list[Path]:
 
 
 def download_orl_dataset(data_dir="data/raw"):
-    """Tải tập Olivetti/ORL (40 người × 10 ảnh 64×64) và lưu thành ảnh PNG theo thư mục s1..s40."""
+    """Tai tap Olivetti/ORL (40 nguoi x 10 anh 64x64) va luu thanh anh PNG theo thu muc s1..s40."""
     from sklearn.datasets import fetch_olivetti_faces
 
     target_root = Path(data_dir)
     target_root.mkdir(parents=True, exist_ok=True)
 
     dataset = fetch_olivetti_faces(data_home=str(target_root.parent / ".sklearn_cache"), shuffle=False)
-    images = dataset.images  # (400, 64, 64), float32 in [0, 1]
+    images = dataset.images   # (400, 64, 64), float32 in [0, 1]
     targets = dataset.target  # (400,), int in 0..39
 
     per_subject_count: dict[int, int] = {}
@@ -61,7 +61,7 @@ def download_orl_dataset(data_dir="data/raw"):
 
 
 def create_sample_dataset(raw_dir="data/raw", sample_dir="data/sample", n_subjects=5):
-    """Tạo tập dữ liệu mẫu gồm n_subjects người đầu tiên vào data/sample/ để tái lặp."""
+    """Tao tap du lieu mau gom n_subjects nguoi dau tien vao data/sample/ de tai lap."""
     raw_root = Path(raw_dir)
     sample_root = Path(sample_dir)
     subject_dirs = _list_subject_dirs(raw_root)
@@ -86,7 +86,7 @@ def create_sample_dataset(raw_dir="data/raw", sample_dir="data/sample", n_subjec
 
 
 def load_dataset(data_dir="data/raw", auto_download=True):
-    """Đọc dataset ảnh khuôn mặt theo cấu trúc thư mục từng người, trả về images (n, h, w) và y (n,)."""
+    """Doc dataset anh khuon mat theo cau truc thu muc tung nguoi, tra ve images (n, h, w) va y (n,)."""
     root = Path(data_dir)
     subject_dirs = _list_subject_dirs(root)
 
@@ -118,9 +118,9 @@ def load_dataset(data_dir="data/raw", auto_download=True):
 
 
 def split_indices(y, test_ratio=0.2, seed=42):
-    """Chia train/test Stratified theo từng lớp chỉ dùng numpy.random.default_rng.
+    """Chia train/test Stratified theo tung lop chi dung numpy.random.default_rng.
 
-    Trả về (train_idx, test_idx) kiểu np.int64 đã được xáo trộn ngẫu nhiên.
+    Tra ve (train_idx, test_idx) kieu np.int64 da duoc xao tron ngau nhien.
     """
     y_arr = np.asarray(y)
     if y_arr.ndim != 1 or y_arr.size == 0:
@@ -151,7 +151,7 @@ def split_indices(y, test_ratio=0.2, seed=42):
 
 
 def save_processed_artifacts(X, images_preprocessed, y, train_idx, test_idx, artifacts_dir="artifacts"):
-    """Lưu X, images_preprocessed, y, train_idx, test_idx thành các file .npy dùng chung cho TV2, TV3."""
+    """Luu X, images_preprocessed, y, train_idx, test_idx thanh cac file .npy dung chung cho TV2, TV3."""
     out_dir = Path(artifacts_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -172,7 +172,7 @@ def save_processed_artifacts(X, images_preprocessed, y, train_idx, test_idx, art
 
 
 def load_processed_artifacts(artifacts_dir="artifacts"):
-    """Đọc lại các mảng .npy đã lưu trong artifacts_dir."""
+    """Doc lai cac mang .npy da luu trong artifacts_dir."""
     in_dir = Path(artifacts_dir)
     names = ("X", "images_preprocessed", "y", "train_idx", "test_idx")
     return {name: np.load(in_dir / f"{name}.npy") for name in names}

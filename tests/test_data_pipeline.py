@@ -1,6 +1,6 @@
-"""Unit tests cho pipeline dữ liệu và tiền xử lý (TV1).
+"""Unit tests cho pipeline du lieu va tien xu ly (TV1).
 
-Chạy từ thư mục gốc repository:
+Chay tu thu muc goc repository:
     python -m pytest tests/ -v
 """
 from pathlib import Path
@@ -26,7 +26,7 @@ def test_config_constants():
 
 def test_preprocess_rgb_resize_and_flatten():
     rng = np.random.default_rng(0)
-    # Tạo 4 ảnh RGB kích thước (40, 60, 3) với tương phản thấp
+    # Tao 4 anh RGB kich thuoc (40, 60, 3) voi tuong phan thap
     imgs = rng.integers(80, 130, size=(4, 40, 60, 3), dtype=np.uint8)
 
     out_2d = preprocess_images(imgs, size=(32, 48), equalize=True, flatten=False)
@@ -41,14 +41,14 @@ def test_preprocess_rgb_resize_and_flatten():
 
 
 def test_histogram_equalization_contrast_and_constant_edge_case():
-    # Ảnh dải hẹp [90, 110] sẽ được kéo giãn độ lệch chuẩn sau cân bằng sáng
+    # Anh dai hep [90, 110] phai duoc keo gian do lech chuan sau Histogram Equalization
     low_contrast = np.tile(np.linspace(90, 110, 64, dtype=np.uint8), (64, 1))
     eq = histogram_equalization(low_contrast)
     assert eq.dtype == np.float64
     assert eq.min() >= 0.0 and eq.max() <= 1.0
     assert eq.std() > (low_contrast.astype(np.float64) / 255.0).std()
 
-    # Ảnh hằng số không gây chia cho 0 / NaN
+    # Edge case: anh hang so khong gay chia cho 0 hoac NaN
     const_img = np.full((16, 16), 128, dtype=np.uint8)
     eq_const = histogram_equalization(const_img)
     assert np.all(np.isfinite(eq_const))
@@ -64,11 +64,11 @@ def test_split_indices_stratified_and_no_leakage():
     assert np.intersect1d(train_idx, test_idx).size == 0
     assert np.array_equal(np.sort(np.concatenate([train_idx, test_idx])), np.arange(400))
 
-    # Mỗi lớp đều phải có đúng 8 train và 2 test
+    # Moi lop phai co dung 8 train va 2 test
     assert np.all(np.bincount(y[train_idx], minlength=40) == 8)
     assert np.all(np.bincount(y[test_idx], minlength=40) == 2)
 
-    # Tái lập theo seed
+    # Kiem tra tinh tai lap theo seed
     tr2, te2 = split_indices(y, test_ratio=0.2, seed=42)
     np.testing.assert_array_equal(train_idx, tr2)
     np.testing.assert_array_equal(test_idx, te2)
@@ -117,17 +117,17 @@ def test_align_faces_recovers_known_shifts():
 
     rng = np.random.default_rng(0)
     base = np.zeros((64, 64))
-    base[20:44, 22:42] = 200.0       # "khuôn mặt"
-    base[28:34, 26:30] = 50.0        # "mắt trái"
-    base[28:34, 34:38] = 50.0        # "mắt phải"
+    base[20:44, 22:42] = 200.0       # Vung khuon mat gia lap
+    base[28:34, 26:30] = 50.0        # Mat trai
+    base[28:34, 34:38] = 50.0        # Mat phai
     base += rng.normal(0, 3, base.shape)
     true_shifts = [(0, 0), (3, -4), (-2, 5), (4, 2), (-3, -3)]
     imgs = np.stack([_translate(base, dy, dx) for dy, dx in true_shifts])
 
     aligned, shifts = align_faces(imgs, n_iter=3, max_shift=6, return_shifts=True)
-    # Sau căn chỉnh các ảnh phải trùng nhau: độ lệch chuẩn từng pixel giảm mạnh
+    # Sau can chinh cac anh phai trung nhau: do lech chuan tung pixel giam manh
     assert aligned.std(axis=0).mean() < 0.1 * imgs.std(axis=0).mean()
-    # Độ dịch tìm được chính là nghịch đảo độ dịch thật (sai khác một hằng chung do tham chiếu là khuôn mặt TB)
+    # Do dich tim duoc la nghich dao do dich that (sai khac mot hang so chung do reference la anh trung binh)
     est = shifts + np.array(true_shifts)
     assert np.all(est == est[0])
 
@@ -141,7 +141,7 @@ def test_preprocess_align_flag_keeps_shape_and_range():
 
 
 def test_dark_uint8_image_is_not_misread_as_unit_range():
-    # Ảnh uint8 chỉ có giá trị 0/1 là ảnh rất tối (thang 0..255), không phải ảnh thang [0, 1]
+    # Luu y: anh uint8 chi co gia tri 0/1 la anh toi (thang 0..255), khong phai thang [0, 1]
     dark = np.zeros((16, 16), dtype=np.uint8)
     dark[:, 8:] = 1
     out = preprocess_images(dark[None], equalize=False, flatten=False)
@@ -149,7 +149,7 @@ def test_dark_uint8_image_is_not_misread_as_unit_range():
 
 
 def test_aligner_reference_ignores_test_images():
-    """Reference chỉ ước lượng từ ảnh fit: đổi ảnh test không được làm đổi kết quả của ảnh train."""
+    """Reference chi uoc luong tu anh fit: doi anh test khong lam doi ket qua cua anh train."""
     from src.preprocessing import FaceAligner
 
     rng = np.random.default_rng(2)
@@ -157,10 +157,10 @@ def test_aligner_reference_ignores_test_images():
     fit_idx = np.arange(8)
     a1 = preprocess_images(imgs, equalize=True, flatten=False, align=True, align_fit_idx=fit_idx)
     changed = imgs.copy()
-    changed[8:] = rng.uniform(0, 255, size=(4, 32, 32))      # thay toàn bộ ảnh "test"
+    changed[8:] = rng.uniform(0, 255, size=(4, 32, 32))      # Thay toan bo anh test
     a2 = preprocess_images(changed, equalize=True, flatten=False, align=True, align_fit_idx=fit_idx)
     np.testing.assert_array_equal(a1[:8], a2[:8])
-    # Đối chiếu: FaceAligner phải báo lỗi nếu transform trước fit
+    # FaceAligner phai bao loi neu goi transform truoc fit
     try:
         FaceAligner().transform(imgs)
         assert False
@@ -185,20 +185,20 @@ def test_best_shift_and_aligner_edge_cases():
     import pytest
     from src.preprocessing import FaceAligner, _best_shift
 
-    # Ảnh hằng số / reference hằng số phải trả (0, 0), không bị đẩy sang (-max_shift, -max_shift)
+    # Anh hang so / reference hang so phai tra (0, 0), khong bi day sang (-max_shift, -max_shift)
     flat = np.full((16, 16), 128.0)
     rng = np.random.default_rng(10)
     textured = rng.uniform(0, 255, size=(16, 16))
     assert _best_shift(flat, textured, max_shift=6) == (0, 0)
     assert _best_shift(textured, flat, max_shift=6) == (0, 0)
 
-    # max_shift >= h không được gây aliasing chọn (-h, -w) trên hai ảnh giống hệt nhau
+    # max_shift >= h khong duoc gay aliasing chon (-h, -w) tren hai anh giong het nhau
     small = rng.uniform(0, 255, size=(8, 8))
     assert _best_shift(small, small, max_shift=8) == (0, 0)
 
     with pytest.raises(ValueError):
         FaceAligner().fit(np.empty((0, 16, 16)))
 
-    # n_bins != 256 không bị overflow hay sai thang
+    # n_bins != 256 khong bi overflow hay sai thang
     eq64 = histogram_equalization(rng.integers(0, 256, size=(16, 16), dtype=np.uint8), n_bins=64)
     assert eq64.dtype == np.float64 and eq64.min() >= 0.0 and eq64.max() <= 1.0

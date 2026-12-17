@@ -1,6 +1,6 @@
 """Unit tests cho src/evaluation.py (TV1).
 
-Chạy từ thư mục gốc repository:
+Chay tu thu muc goc repository:
     python -m pytest tests/ -v
 """
 import numpy as np
@@ -24,7 +24,7 @@ from src.evaluation import (
 def test_confusion_matrix():
     y_true = np.array([0, 0, 1, 1, 2])
     y_pred = np.array([0, 1, 1, 1, 0])
-    cm = compute_confusion_matrix(y_true, y_pred)  # số lớp suy ra từ nhãn
+    cm = compute_confusion_matrix(y_true, y_pred)  # So lop suy ra tu nhan
     np.testing.assert_array_equal(cm, [[1, 1, 0], [0, 2, 0], [1, 0, 0]])
 
 
@@ -36,7 +36,7 @@ def test_perfect_prediction():
 
 
 def test_stratified_kfold_balanced_and_disjoint():
-    # 40 lớp × 8 mẫu/lớp (320 mẫu) với 5 fold: 8 không chia hết cho 5
+    # 40 lop x 8 mau/lop (320 mau) voi 5 fold: 8 khong chia het cho 5
     y = np.repeat(np.arange(40), 8)
     splits = stratified_kfold_indices(y, n_folds=5, seed=42)
     assert len(splits) == 5
@@ -49,11 +49,11 @@ def test_stratified_kfold_balanced_and_disjoint():
         fold_sizes.append(len(val_idx))
         all_val.append(val_idx)
 
-        # Mỗi lớp trong val phải có ít nhất 1 mẫu và nhiều nhất 2 mẫu (8 / 5 = 1 dư 3)
+        # Moi lop trong val phai co it nhat 1 mau va nhieu nhat 2 mau (8 / 5 = 1 du 3)
         val_counts = np.bincount(y[val_idx], minlength=40)
         assert np.all((val_counts >= 1) & (val_counts <= 2))
 
-    # Các fold có kích thước chênh lệch tối đa 1 (ở đây 320 / 5 = 64 đều nhau)
+    # Cac fold co kich thuoc chenh lech toi da 1 (320 / 5 = 64 deu nhau)
     assert max(fold_sizes) - min(fold_sizes) <= 1
     assert np.array_equal(np.sort(np.concatenate(all_val)), np.arange(len(y)))
 
@@ -69,7 +69,7 @@ def test_stratified_kfold_reproducible():
 
 def test_silhouette_matches_sklearn():
     rng = np.random.default_rng(123)
-    # 1. Các cụm tách biệt ở chiều cao (mô phỏng không gian khuôn mặt)
+    # 1. Cac cum tach biet o chieu cao (mo phong khong gian khuon mat)
     centers = rng.normal(0, 5.0, size=(4, 50))
     X_sep = np.vstack([c + rng.normal(0, 0.3, size=(15, 50)) for c in centers])
     labels_sep = np.repeat(np.arange(4), 15)
@@ -79,7 +79,7 @@ def test_silhouette_matches_sklearn():
         atol=1e-6,
     )
 
-    # 2. Cụm ngẫu nhiên chồng lấn
+    # 2. Cum ngau nhien chong lan
     X_rand = rng.normal(0, 1.0, size=(80, 12))
     labels_rand = rng.integers(0, 5, size=80)
     assert np.isclose(
@@ -88,7 +88,7 @@ def test_silhouette_matches_sklearn():
         atol=1e-6,
     )
 
-    # 3. Cụm có singleton (cụm chỉ có 1 điểm)
+    # 3. Cum co singleton (cum chi co 1 diem)
     X_sing = np.vstack([X_sep[:10], np.array([[100.0] * 50])])
     labels_sing = np.array([0] * 5 + [1] * 5 + [2])
     assert np.isclose(
@@ -100,20 +100,20 @@ def test_silhouette_matches_sklearn():
 
 def test_silhouette_edge_cases():
     X = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]])
-    # Chỉ có 1 cụm
+    # Chi co 1 cum
     assert silhouette_score(X, np.array([0, 0, 0])) == 0.0
-    # Mỗi điểm là 1 cụm riêng
+    # Moi diem la 1 cum rieng
     assert silhouette_score(X, np.array([0, 1, 2])) == 0.0
 
 
 def test_rand_index_matches_sklearn():
     rng = np.random.default_rng(7)
     cases = [
-        # Khớp hoàn toàn & hoán vị tên cụm
+        # Khop hoan toan & hoan vi ten cum
         (np.array([0, 0, 1, 1, 2, 2]), np.array([2, 2, 0, 0, 1, 1])),
-        # Số cụm khác số lớp, có nhãn âm (-1)
+        # So cum khac so lop, co nhan am (-1)
         (np.array([0, 0, 0, 1, 1, 2, 2, 2]), np.array([-1, 0, 0, 1, 5, 5, 5, -1])),
-        # Ngẫu nhiên kích thước vừa
+        # Ngau nhien kich thuoc vua
         (rng.integers(0, 10, size=200), rng.integers(0, 8, size=200)),
         # Edge case n = 1
         (np.array([0]), np.array([3])),
@@ -125,20 +125,19 @@ def test_rand_index_matches_sklearn():
 
 
 def test_purity_score():
-    # Khớp hoàn toàn (hoán vị nhãn cụm)
+    # Khop hoan toan (hoan vi nhan cum)
     y_true = np.array([0, 0, 1, 1, 2, 2])
     assert np.isclose(purity_score(y_true, np.array([2, 2, 0, 0, 1, 1])), 1.0)
 
-    # Ví dụ kinh điển: cụm 0 có (5 lớp 0, 1 lớp 1), cụm 1 có (4 lớp 1, 1 lớp 0, 1 lớp 2), cụm 2 có (3 lớp 2, 2 lớp 0)
-    # Tổng max theo cụm = 5 + 4 + 3 = 12 trên 17 mẫu
+    # Tong max theo cum = 5 + 4 + 3 = 12 tren 17 mau
     y_t = np.array([0] * 5 + [1] + [1] * 4 + [0, 2] + [2] * 3 + [0] * 2)
     lbl = np.array([0] * 6 + [1] * 6 + [2] * 5)
     assert np.isclose(purity_score(y_t, lbl), 12.0 / 17.0, atol=1e-6)
 
-    # Mỗi điểm là 1 cụm -> purity = 1.0
+    # Moi diem la 1 cum -> purity = 1.0
     assert np.isclose(purity_score(y_t, np.arange(len(y_t))), 1.0)
 
-    # Tất cả vào 1 cụm -> purity = tỉ lệ lớp đa số
+    # Tat ca vao 1 cum -> purity = ti le lop da so
     assert np.isclose(purity_score(y_t, np.zeros(len(y_t), dtype=int)), 8.0 / 17.0, atol=1e-6)
 
 
@@ -193,8 +192,8 @@ def test_cross_val_confusion_matrix_sums_to_n_and_diagonal_is_correct():
     res = cross_val_metrics(NearestCentroid, X, y, n_folds=5, seed=0)
     cm = res["confusion_matrix"]
     assert cm.shape == (4, 4) and cm.sum() == len(y)
-    np.testing.assert_array_equal(cm.sum(axis=1), np.bincount(y))  # mỗi mẫu đúng 1 lần ở validation
-    np.testing.assert_array_equal(np.diag(cm), np.bincount(y))    # các cụm tách rõ nên cả 4 lớp đều đúng 100%
+    np.testing.assert_array_equal(cm.sum(axis=1), np.bincount(y))  # Moi mau dung 1 lan o validation
+    np.testing.assert_array_equal(np.diag(cm), np.bincount(y))    # Cac cum tach ro nen dung 100%
     assert abs(np.trace(cm) / cm.sum() - res["accuracy_mean"]) < 1e-12
     assert abs(res["f1_macro_oof"] - 1.0) < 1e-12
     assert "precision_macro_mean" in res and "recall_macro_mean" in res
@@ -204,7 +203,7 @@ def test_macro_f1_ignores_class_absent_everywhere_like_sklearn():
     from sklearn.metrics import f1_score, precision_score, recall_score
 
     y_true = np.array([0, 0, 1, 1, 3, 3])
-    y_pred = np.array([0, 1, 1, 1, 3, 0])           # lớp 2 vắng cả hai phía
+    y_pred = np.array([0, 1, 1, 1, 3, 0])           # Lop 2 vang ca hai phia
     m = compute_classification_metrics(y_true, y_pred, n_classes=4)
     assert abs(m["f1_macro"] - f1_score(y_true, y_pred, average="macro")) < 1e-12
     assert abs(m["precision_macro"] - precision_score(y_true, y_pred, average="macro")) < 1e-12
@@ -217,7 +216,7 @@ def test_classification_metrics_matches_sklearn_multiclass():
     rng = np.random.default_rng(99)
     y_true = rng.integers(0, 40, size=200)
     y_pred = rng.integers(0, 40, size=200)
-    # Bảo đảm có lớp xuất hiện trong y_true nhưng không bao giờ được dự đoán
+    # Bao dam co lop xuat hien trong y_true nhung khong bao gio duoc du doan
     y_pred[y_pred == 39] = 0
     m = compute_classification_metrics(y_true, y_pred, n_classes=40)
     assert abs(m["accuracy"] - compute_accuracy(y_true, y_pred)) < 1e-12
@@ -238,7 +237,7 @@ def test_adjusted_rand_index_matches_sklearn():
     for y_true, labels in cases:
         assert np.isclose(adjusted_rand_index(y_true, labels), sk_adjusted_rand_score(y_true, labels), atol=1e-6)
 
-    # Kiểm chứng hiện tượng 40 lớp trên ORL: phân cụm ngẫu nhiên có RI > 0.9 nhưng ARI ~ 0
+    # Kiem chung hien tuong 40 lop tren ORL: phan cum ngau nhien co RI > 0.9 nhung ARI ~ 0
     y_orl = np.repeat(np.arange(40), 10)
     rand_labels = rng.integers(0, 40, size=400)
     ri = rand_index(y_orl, rand_labels)

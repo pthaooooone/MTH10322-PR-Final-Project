@@ -1,17 +1,16 @@
-"""Độ đo đánh giá cho đồ án cuối kỳ (TV1).
+"""Do do danh gia cho do an cuoi ky (TV1).
 
-Phần phân lớp (confusion matrix, accuracy, precision/recall/F1 macro): tái sử dụng từ đồ án
-giữa kỳ của nhóm, đổi số lớp từ cố định 10 sang suy ra từ nhãn. Cần ghi rõ nguồn này trong báo cáo.
-Phần phân cụm (silhouette, Rand Index, Adjusted Rand Index, purity) và cross-validation: tự cài đặt bằng numpy,
-đối chiếu với scikit-learn trong tests/test_evaluation.py.
+Phan phan lop (confusion matrix, accuracy, precision/recall/F1 macro): tai su dung tu do an
+giua ky cua nhom, doi so lop tu co dinh 10 sang suy ra tu nhan (can ghi ro nguon trong bao cao).
+Phan phan cum (Silhouette, Rand Index, Adjusted Rand Index, Purity) va cross-validation: tu cai dat
+bang numpy, doi chieu voi scikit-learn trong tests/test_evaluation.py.
 """
 import numpy as np
 
 
 def compute_confusion_matrix(y_true, y_pred, n_classes=None):
-    """
-    Tính ma trận nhầm lẫn C kích thước (n_classes, n_classes).
-    Hàng i: nhãn thực tế, Cột j: nhãn dự đoán.
+    """Tinh confusion matrix C kich thuoc (n_classes, n_classes).
+    Hang i: nhan thuc te, Cot j: nhan du doan.
     """
     y_true = np.asarray(y_true)
     y_pred = np.asarray(y_pred)
@@ -27,9 +26,9 @@ def compute_confusion_matrix(y_true, y_pred, n_classes=None):
 
     max_label = int(max(np.max(y_true), np.max(y_pred)))
     if n_classes is None:
-        n_classes = max_label + 1  # nhãn là 0..K-1
-        # Khi gọi trong cross-validation hãy truyền n_classes cố định, nếu không một fold
-        # thiếu lớp cuối sẽ cho ma trận nhầm lẫn có kích thước khác các fold còn lại.
+        n_classes = max_label + 1
+        # Luu y trong cross-validation: can truyen n_classes co dinh, neu khong mot fold
+        # thieu lop cuoi se cho confusion matrix lech kich thuoc so voi cac fold con lai.
     elif max_label >= n_classes:
         raise ValueError(f"Nhãn lớn nhất ({max_label}) vượt quá n_classes={n_classes}.")
 
@@ -40,7 +39,7 @@ def compute_confusion_matrix(y_true, y_pred, n_classes=None):
 
 
 def compute_accuracy(y_true, y_pred):
-    """Accuracy = Số mẫu dự đoán đúng / Tổng số mẫu"""
+    """Tinh Accuracy = so mau du doan dung / tong so mau."""
     y_true = np.asarray(y_true)
     y_pred = np.asarray(y_pred)
     if y_true.ndim != 1 or y_pred.ndim != 1 or y_true.shape != y_pred.shape or y_true.size == 0:
@@ -49,7 +48,7 @@ def compute_accuracy(y_true, y_pred):
 
 
 def _macro_metrics_from_cm(cm):
-    """Tính precision_macro, recall_macro, f1_macro từ ma trận nhầm lẫn."""
+    """Tinh precision_macro, recall_macro, f1_macro tu confusion matrix."""
     n_classes = cm.shape[0]
     precisions = []
     recalls = []
@@ -59,8 +58,7 @@ def _macro_metrics_from_cm(cm):
         tp = cm[k, k]
         fp = cm[:, k].sum() - tp
         fn = cm[k, :].sum() - tp
-        # Lớp vắng cả trong nhãn thật lẫn dự đoán (ví dụ một fold thiếu hẳn lớp k) không có
-        # thông tin để đánh giá: bỏ khỏi trung bình macro, giống scikit-learn (labels = hợp nhãn có mặt).
+        # Lop vang ca trong nhan that lan du doan duoc bo khoi trung binh macro, khop scikit-learn
         if tp + fp + fn == 0:
             continue
 
@@ -78,9 +76,7 @@ def _macro_metrics_from_cm(cm):
 
 
 def compute_classification_metrics(y_true, y_pred, n_classes=None):
-    """
-    Tính Precision, Recall, F1 theo chuẩn Macro Average (trọng số các lớp bằng nhau).
-    """
+    """Tinh Precision, Recall, F1 theo chuan Macro Average (trong so cac lop bang nhau)."""
     cm = compute_confusion_matrix(y_true, y_pred, n_classes)
     acc = compute_accuracy(y_true, y_pred)
     prec_macro, rec_macro, f1_macro = _macro_metrics_from_cm(cm)
@@ -95,7 +91,7 @@ def compute_classification_metrics(y_true, y_pred, n_classes=None):
 
 
 def stratified_kfold_indices(y, n_folds=5, seed=42):
-    """Chia n_folds fold giữ đều tỉ lệ các lớp, trả về list gồm n_folds tuple (train_idx, val_idx)."""
+    """Chia n_folds fold giu deu ti le cac lop, tra ve list cac tuple (train_idx, val_idx)."""
     y_arr = np.asarray(y)
     if y_arr.ndim != 1 or y_arr.size == 0:
         raise ValueError("y phải là mảng 1 chiều không rỗng.")
@@ -105,7 +101,7 @@ def stratified_kfold_indices(y, n_folds=5, seed=42):
     rng = np.random.default_rng(seed)
     folds = [[] for _ in range(n_folds)]
 
-    # Duy trì fold_offset liên tục qua các lớp để tổng kích thước các fold lệch nhau tối đa 1
+    # Duy tri fold_offset lien tuc qua cac lop de tong kich thuoc cac fold lech nhau toi da 1
     fold_offset = 0
     for cls in np.unique(y_arr):
         cls_idx = rng.permutation(np.where(y_arr == cls)[0])
@@ -124,14 +120,14 @@ def stratified_kfold_indices(y, n_folds=5, seed=42):
 
 
 def cross_val_metrics(make_model, X, y, n_folds=5, seed=42, n_classes=None):
-    """Stratified k-fold cross-validation cho bộ phân lớp có fit(X, y) và predict(X).
+    """Stratified K-Fold cross-validation cho bo phan lop co fit(X, y) va predict(X).
 
-    make_model: hàm không đối số trả về một mô hình MỚI cho mỗi fold. Với PCA/LDA hãy bọc
-    cả bước giảm chiều và bộ phân lớp trong cùng một đối tượng (fit PCA/LDA chỉ trên phần
-    train của fold) để không rò rỉ thông tin từ phần validation.
+    Luu y: make_model la ham khong doi so tra ve mo hinh MOI cho moi fold. Voi PCA/LDA hay boc
+    ca buoc giam chieu va bo phan lop trong cung mot doi tuong (fit chi tren phan train cua fold)
+    de tranh data leakage tu phan validation.
 
-    Trả về dict: accuracy_folds, f1_macro_folds, accuracy_mean/std, precision_macro_mean/std,
-    recall_macro_mean/std, f1_macro_mean/std (ddof=0), f1_macro_oof và confusion_matrix cộng dồn.
+    Tra ve dict: accuracy_folds, f1_macro_folds, accuracy_mean/std, precision_macro_mean/std,
+    recall_macro_mean/std, f1_macro_mean/std (ddof=0), f1_macro_oof va confusion_matrix OOF.
     """
     X = np.asarray(X)
     y = np.asarray(y)
@@ -162,15 +158,15 @@ def cross_val_metrics(make_model, X, y, n_folds=5, seed=42, n_classes=None):
         "f1_macro_mean": float(np.mean(f1_folds)),
         "f1_macro_std": float(np.std(f1_folds)),
         "f1_macro_oof": f1_oof,
-        # Cộng dồn các fold: mỗi mẫu đúng một lần ở tập validation, tổng = n mẫu. Dùng để vẽ hình.
+        # OOF confusion matrix cong don cac fold (moi mau dung 1 lan o validation)
         "confusion_matrix": cm_total,
     }
 
 
 def silhouette_score(X, labels):
-    """Tính hệ số Silhouette trung bình của phân cụm bằng numpy (vectorized).
+    """Tinh Silhouette score trung binh cua phan cum bang numpy (vectorized).
 
-    Quy ước trả về 0.0 khi n < 2, số cụm < 2 hoặc mọi điểm đều là cụm đơn lẻ (n_clusters >= n).
+    Quy uoc tra ve 0.0 khi n < 2, so cum < 2 hoac moi diem deu la cum don le (n_clusters >= n).
     """
     X_arr = np.asarray(X, dtype=np.float64)
     labels_arr = np.asarray(labels)
@@ -189,7 +185,7 @@ def silhouette_score(X, labels):
     if n < 2 or n_clusters < 2 or n_clusters >= n:
         return 0.0
 
-    # Dịch về tâm dữ liệu trước khi tính bình phương chuẩn để cải thiện ổn định số học
+    # Dich ve tam du lieu truoc khi tinh binh phuong chuan de cai thien on dinh so hoc
     X_c = X_arr - np.mean(X_arr, axis=0, keepdims=True)
     sq = np.sum(X_c * X_c, axis=1)
     dist_sq = sq[:, None] + sq[None, :] - 2.0 * (X_c @ X_c.T)
@@ -222,7 +218,7 @@ def silhouette_score(X, labels):
 
 
 def _contingency_matrix(y_true, labels):
-    """Xây dựng ma trận đồng xuất hiện (contingency table) kích thước (n_true, n_pred)."""
+    """Xay dung contingency matrix kich thuoc (n_true, n_pred)."""
     y_arr = np.asarray(y_true)
     l_arr = np.asarray(labels)
     if y_arr.shape != l_arr.shape or y_arr.ndim != 1:
@@ -242,7 +238,7 @@ def _comb2(arr):
 
 
 def rand_index(y_true, labels):
-    """Tính Rand Index = (TP + TN) / C(n, 2) qua ma trận đồng xuất hiện (O(n + C*K))."""
+    """Tinh Rand Index = (TP + TN) / C(n, 2) qua contingency matrix voi do phuc tap O(n + C*K)."""
     M = _contingency_matrix(y_true, labels)
     n = int(np.sum(M))
     if n < 2:
@@ -257,7 +253,7 @@ def rand_index(y_true, labels):
 
 
 def adjusted_rand_index(y_true, labels):
-    """Tính Adjusted Rand Index (ARI) hiệu chỉnh theo kỳ vọng ngẫu nhiên."""
+    """Tinh Adjusted Rand Index (ARI) hieu chinh theo ky vong ngau nhien."""
     M = _contingency_matrix(y_true, labels)
     n = int(np.sum(M))
     if n < 2:
@@ -277,7 +273,7 @@ def adjusted_rand_index(y_true, labels):
 
 
 def purity_score(y_true, labels):
-    """Tính Purity = (1 / n) * sum_k max_j |c_k ∩ t_j|."""
+    """Tinh Purity = (1 / n) * sum_k max_j |c_k intersect t_j|."""
     M = _contingency_matrix(y_true, labels)
     n = int(np.sum(M))
     if n == 0:

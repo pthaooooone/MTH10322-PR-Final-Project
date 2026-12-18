@@ -1,3 +1,4 @@
+"""Pipeline 4 luong dac trung va boc mo hinh chong data leakage trong CV (TV2)."""
 import numpy as np
 
 from .features.lbp import LBPExtractor
@@ -8,35 +9,38 @@ STREAMS = ("lbp", "pca", "lda", "lbp+pca")
 
 
 class FeaturePipeline:
-    """
-    Bốn luồng đặc trưng của bài toán 1. Mọi tham số học (PCA/LDA) chỉ fit trên dữ liệu đưa vào `fit`,
-    nên trong cross-validation chỉ cần gọi fit trên train của từng fold (không rò rỉ).
+    """Bon luong dac trung cua do an, tuong thich dau vao 2D (n, h*w) va 3D (n, h, w) tu artifacts TV1.
 
-      'lbp'     : ảnh -> histogram LBP lưới ô
+    Moi tham so hoc (PCA/LDA) chi fit tren du lieu truyen vao fit()/fit_transform(),
+    nen khi boc trong cross-validation khong gay data leakage tu tap validation.
+
+      'lbp'     : anh -> histogram LBP luoi o
       'pca'     : pixel -> PCA (Eigenfaces)
       'lda'     : pixel -> PCA -> LDA (Fisherfaces)
-      'lbp+pca' : ảnh -> histogram LBP -> PCA
-
-    n_pca: số chiều PCA (luồng 'pca', 'lbp+pca', và bước PCA trong 'lda'); n_lda: số chiều LDA.
+      'lbp+pca' : anh -> histogram LBP -> PCA
     """
 
     def __init__(self, stream, img_shape, lbp_method="uniform", grid=(8, 8), n_pca=None, n_lda=None):
         if stream not in STREAMS:
             raise ValueError(f"stream phải thuộc {STREAMS}")
         self.stream = stream
-        self.img_shape = img_shape
+        self.img_shape = tuple(img_shape)
         self.lbp_method = lbp_method
-        self.grid = grid
+        self.grid = tuple(grid)
         self.n_pca = n_pca
         self.n_lda = n_lda
 
-    @staticmethod
-    def _flat_if_images(X):
-        X = np.asarray(X)
-        return X.reshape(len(X), -1) if X.ndim == 3 else X   # (n, h, w) -> (n, h*w) cho luồng pca/lda
+    def _flat_if_images(self, X):
+        X_arr = np.asarray(X)
+        h, w = self.img_shape
+        if X_arr.ndim == 3 and X_arr.shape[1:] == (h, w):
+            return X_arr.reshape(len(X_arr), -1)
+        if X_arr.ndim == 2 and X_arr.shape[1] == h * w:
+            return X_arr
+        raise ValueError(f"X phải có shape (n, {h * w}) hoặc (n, {h}, {w}), nhận {X_arr.shape}")
 
     def fit_transform(self, X, y=None):
-        """Fit và biến đổi tập train trong một lượt (LBP chỉ tính một lần). X: (n, h*w) hoặc (n, h, w)."""
+        """Fit va bien doi tap train trong mot luot (chi tinh LBP dung 1 lan)."""
         if "lbp" in self.stream:
             self.lbp_ = LBPExtractor(self.img_shape, self.lbp_method, self.grid)
             X = self.lbp_.transform(X)
@@ -52,14 +56,16 @@ class FeaturePipeline:
         return X
 
     def fit(self, X, y=None):
-        if self.stream == "lbp":                       # không có tham số học: khỏi tính LBP
+        if self.stream == "lbp":                       # Khong co tham so hoc -> bo qua buoc tinh LBP du thua
             self.lbp_ = LBPExtractor(self.img_shape, self.lbp_method, self.grid)
             self.reducer_ = None
         else:
-            self.fit_transform(X, y)                   # với train nên gọi thẳng fit_transform
+            self.fit_transform(X, y)
         return self
 
     def transform(self, X):
+        if not hasattr(self, "reducer_"):
+            raise RuntimeError("Cần gọi fit() trước khi transform().")
         if "lbp" in self.stream:
             X = self.lbp_.transform(X)
         else:
@@ -68,12 +74,9 @@ class FeaturePipeline:
 
 
 class PipelineClassifier:
-    """
-    Bọc FeaturePipeline + bộ phân lớp thành một mô hình fit(X, y) / predict(X), dùng trực tiếp với
-    evaluation.cross_val_metrics. Mỗi lần fit đều học lại PCA/LDA chỉ trên phần train của fold.
+    """Boc FeaturePipeline + bo phan lop thanh mot mo hinh fit(X, y) / predict(X).
 
-    make_clf: hàm không đối số trả về bộ phân lớp mới (KNN, SoftmaxRegression, ...).
-    Ví dụ: lambda: PipelineClassifier(lambda: KNN(1, "chi2"), "lbp", config.IMG_SIZE)
+    Dung truc tiep voi evaluation.cross_val_metrics de bao dam PCA/LDA chi fit tren train cua moi fold.
     """
 
     def __init__(self, make_clf, stream, img_shape, **pipe_kwargs):
@@ -87,4 +90,6 @@ class PipelineClassifier:
         return self
 
     def predict(self, X):
+        if not hasattr(self, "clf_"):
+            raise RuntimeError("Cần gọi fit() trước khi predict().")
         return self.clf_.predict(self.pipe_.transform(X))

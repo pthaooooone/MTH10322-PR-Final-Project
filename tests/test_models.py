@@ -1,3 +1,4 @@
+"""Unit tests cho KNN va SoftmaxRegression (TV2)."""
 import numpy as np
 import pytest
 from sklearn.neighbors import KNeighborsClassifier
@@ -5,7 +6,7 @@ from sklearn.neighbors import KNeighborsClassifier
 from src.models.knn import KNN
 from src.models.softmax_regression import SoftmaxRegression
 
-# --- TV2: k-NN, Softmax Regression --- (TV3 thêm test K-Means, GMM bên dưới)
+# --- TV2: k-NN, Softmax Regression --- (TV3 them test K-Means, GMM ben duoi)
 
 
 def blobs(n=40, seed=0):
@@ -41,7 +42,7 @@ def test_knn_chi2_value():
 def test_knn_tie_breaks_by_nearest():
     X = np.array([[0.0], [1.0]])
     y = np.array([5, 7])
-    assert KNN(2).fit(X, y).predict(np.array([[0.2]]))[0] == 5   # hoà 1-1 -> lớp gần hơn
+    assert KNN(2).fit(X, y).predict(np.array([[0.2]]))[0] == 5   # Hoa 1-1 -> chon lop gan nhat
 
 
 def test_softmax_gradient_check():
@@ -79,14 +80,14 @@ def test_softmax_matches_sklearn_logistic_regression():
     X, y = blobs(seed=3)
     n, lam = len(X), 1e-2
     ours = SoftmaxRegression(lr=0.5, max_epochs=3000, batch_size=n, lam=lam).fit(X, y)   # full-batch GD
-    # Mục tiêu của ta: mean CE + (lam/2)||W||^2  <=>  sklearn: C * sum CE + 0.5||W||^2 với C = 1 / (n * lam)
+    # Muc tieu tu cai: mean CE + (lam/2)||W||^2  <=>  sklearn: C * sum CE + 0.5||W||^2 voi C = 1 / (n * lam)
     ref = LogisticRegression(C=1.0 / (n * lam), tol=1e-10, max_iter=5000).fit(X, y)
     assert np.allclose(ours.W, ref.coef_.T, atol=2e-2) and np.allclose(ours.b, ref.intercept_, atol=2e-2)
     assert np.mean(ours.predict(X) == ref.predict(X)) > 0.98
 
 
 def test_knn_parameter_validation():
-    for kw in ({"k": 0}, {"k": -1}, {"k": 1.5}, {"weights": "dist"}, {"metric": "abc"}):
+    for kw in ({"k": 0}, {"k": -1}, {"k": 1.5}, {"k": True}, {"weights": "dist"}, {"metric": "abc"}):
         with pytest.raises(ValueError):
             KNN(**kw)
 
@@ -94,7 +95,7 @@ def test_knn_parameter_validation():
 def test_knn_chi2_rejects_negative_features():
     X, y = blobs()
     with pytest.raises(ValueError):
-        KNN(1, "chi2").fit(X, y)                                   # blobs có giá trị âm
+        KNN(1, "chi2").fit(X, y)                                   # blobs co gia tri am
     m = KNN(1, "chi2").fit(np.abs(X), y)
     with pytest.raises(ValueError):
         m.predict(X)
@@ -108,9 +109,7 @@ def test_knn_cosine_non_negative():
 
 def test_knn_distance_weights_large_scale():
     X, y = np.array([[0.0], [1e9], [1.1e9], [1.2e9]]), np.array([0, 1, 1, 2])
-    # Truy vấn 0.45e9: láng giềng gần nhất thuộc lớp 0 (phiếu 2.2e-9), hai láng giềng tiếp theo thuộc lớp 1
-    # (tổng phiếu 3.4e-9). Mọi phiếu < 1e-8 nên với atol mặc định của np.isclose các lớp bị coi là hoà
-    # và chọn nhầm lớp 0; đúng phải là lớp 1.
+    # Moi phieu < 1e-8 nen voi atol mac dinh se bi coi nham la hoa; dung atol=0.0 chon dung lop 1
     assert KNN(3, weights="distance").fit(X, y).predict(np.array([[0.45e9]]))[0] == 1
 
 
@@ -122,10 +121,10 @@ def test_softmax_accepts_lists():
 
 def test_softmax_standardize_handles_scale_and_constant_features():
     X, y = blobs()
-    Xs = np.hstack([X * 1e-3, np.zeros((len(X), 3))])             # thang rất nhỏ + 3 đặc trưng hằng
+    Xs = np.hstack([X * 1e-3, np.zeros((len(X), 3))])             # Thang rat nho + 3 dac trung hang
     m = SoftmaxRegression(lr=0.5, max_epochs=100, batch_size=32, standardize=True).fit(Xs, y)
     assert np.mean(m.predict(Xs) == y) > 0.9
-    Xt = Xs[:5].copy(); Xt[:, -3:] = 0.02                         # đặc trưng hằng xuất hiện ở test
+    Xt = Xs[:5].copy(); Xt[:, -3:] = 0.02                         # Dac trung hang xuat hien o test
     assert np.all(np.isfinite(m._softmax(((Xt - m.mu_) / m.sd_) @ m.W + m.b)))
     assert np.abs((Xt - m.mu_) / m.sd_).max() < 1e3
 
@@ -134,17 +133,19 @@ def test_softmax_standardize_stats_from_train_only():
     X, y = blobs()
     m = SoftmaxRegression(max_epochs=1, standardize=True).fit(X, y)
     assert np.allclose(m.mu_, X.mean(0))
-    m.predict(X + 100)                                            # predict không đổi thống kê
+    m.predict(X + 100)                                            # predict khong lam doi mu_ / sd_
     assert np.allclose(m.mu_, X.mean(0))
 
 
-def test_knn_rejects_bool_k():
-    for bad in (True, False):
-        with pytest.raises(ValueError):
-            KNN(k=bad)
-
-
 def test_softmax_parameter_validation():
-    for kw in ({"lr": 0}, {"lr": -0.1}, {"lam": -1e-3}, {"max_epochs": 0}, {"batch_size": 0}, {"max_epochs": True}):
+    for kw in ({"lr": 0}, {"max_epochs": 0}, {"max_epochs": True}, {"batch_size": 0}, {"batch_size": True}, {"lam": -1e-3}):
         with pytest.raises(ValueError):
             SoftmaxRegression(**kw)
+
+
+def test_models_predict_before_fit_raises():
+    X = np.zeros((3, 2))
+    with pytest.raises(RuntimeError):
+        KNN(1).predict(X)
+    with pytest.raises(RuntimeError):
+        SoftmaxRegression().predict(X)

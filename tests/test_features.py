@@ -1,3 +1,4 @@
+"""Unit tests cho LBP, PCA, LDA, Fisherfaces va FeaturePipeline (TV2)."""
 import numpy as np
 import pytest
 from sklearn.decomposition import PCA as SkPCA
@@ -10,7 +11,7 @@ from src.pipeline import FeaturePipeline, STREAMS
 
 
 def make_faces(n_classes=5, n_per=12, shape=(32, 32), noise=0.15, seed=0):
-    """Ảnh giả lập: mỗi 'danh tính' là một texture cố định + nhiễu."""
+    """Tao anh gia lap: moi danh tinh la mot texture co dinh + nhieu."""
     rng = np.random.default_rng(seed)
     bases = rng.random((n_classes, *shape))
     X = np.concatenate([np.clip(b + noise * rng.standard_normal((n_per, *shape)), 0, 1) for b in bases])
@@ -23,7 +24,7 @@ def test_lbp_known_patch():
     img = np.array([[6, 5, 2],
                     [7, 6, 1],
                     [9, 8, 7]], dtype=float)
-    # tâm = 6; thứ tự: TL=6,T=5,TR=2,R=1,BR=7,B=8,BL=9,L=7 -> bit: 1,0,0,0,1,1,1,1
+    # Tam = 6; thu tu bit: TL=6, T=5, TR=2, R=1, BR=7, B=8, BL=9, L=7 -> 1,0,0,0,1,1,1,1
     expected = 1 + 16 + 32 + 64 + 128
     assert lbp_basic(img)[0, 0] == expected
 
@@ -71,6 +72,15 @@ def test_lbp_extractor_shapes():
     assert np.allclose(F, ext.transform(X.reshape(-1, 32, 32)))
 
 
+def test_lbp_validation():
+    with pytest.raises(ValueError):
+        lbp_basic(np.zeros((2, 5)))
+    with pytest.raises(ValueError):
+        LBPExtractor((32, 32), grid=(0, 4))
+    with pytest.raises(ValueError):
+        LBPExtractor((32, 32), grid=(4, 4)).transform(np.zeros((2, 100)))
+
+
 # ---------------- PCA ----------------
 def test_pca_matches_sklearn():
     X = np.random.default_rng(3).standard_normal((60, 10)) @ np.random.default_rng(4).standard_normal((10, 10))
@@ -90,7 +100,16 @@ def test_pca_variance_ratio_option_and_small_n():
     X = np.random.default_rng(6).standard_normal((20, 50))   # n < d
     p = PCA(0.9).fit(X)
     assert p.explained_variance_ratio_.sum() >= 0.9
-    assert PCA(100).fit(X).components_.shape[0] == 19   # hạng sau khi trừ trung bình <= n - 1
+    assert PCA(100).fit(X).components_.shape[0] == 19        # Hang sau khi tru trung binh <= n - 1
+
+
+def test_pca_constant_matrix_consistent_dual_and_primal():
+    p_dual = PCA(5).fit(np.ones((5, 20)))
+    p_primal = PCA(5).fit(np.ones((20, 5)))
+    assert p_dual.components_.shape == (1, 20)
+    assert p_primal.components_.shape == (1, 5)
+    assert np.allclose(p_dual.components_ @ p_dual.components_.T, np.eye(1))
+    assert np.allclose(p_primal.components_ @ p_primal.components_.T, np.eye(1))
 
 
 # ---------------- LDA / Fisherfaces ----------------
@@ -108,6 +127,17 @@ def test_lda_generalized_eigen_equation():
     assert lda.eigenvalues_[0] >= lda.eigenvalues_[1] > 0
 
 
+def test_lda_within_class_whitening():
+    rng = np.random.default_rng(8)
+    X = np.concatenate([rng.standard_normal((40, 5)) + m for m in ([0] * 5, [3, 0, 0, 0, 0], [0, 3, 1, 0, 0])])
+    y = np.repeat([0, 1, 2], 40)
+    lda = LDA(reg=0).fit(X, y)
+    Sw = sum((X[y == c] - X[y == c].mean(0)).T @ (X[y == c] - X[y == c].mean(0)) for c in range(3))
+    W = lda.components_.T
+    # Bao toan hinh hoc whitening: W^T S_w W = I_k
+    assert np.allclose(W.T @ Sw @ W, np.eye(2), atol=1e-8)
+
+
 def test_fisherfaces_small_sample():
     X, y = make_faces(5, 6, (10, 10))                        # n=30 < d=100
     ff = Fisherfaces().fit(X, y)
@@ -117,7 +147,14 @@ def test_fisherfaces_small_sample():
     assert ff.fisherfaces((10, 10)).shape == (4, 10, 10)
 
 
-# ---------------- Pipeline 4 luồng ----------------
+def test_fisherfaces_visualization_unit_norm():
+    X, y = make_faces(4, 6, (8, 8))
+    ff = Fisherfaces().fit(X, y)
+    vis = ff.fisherfaces((8, 8)).reshape(3, -1)
+    assert np.allclose(np.linalg.norm(vis, axis=1), 1.0, atol=1e-10)
+
+
+# ---------------- Pipeline 4 luong ----------------
 @pytest.mark.parametrize("stream", STREAMS)
 def test_pipeline_streams_classify(stream):
     X, y = make_faces()
@@ -127,9 +164,9 @@ def test_pipeline_streams_classify(stream):
     assert acc >= 0.8
 
 
-# ---------------- Bổ sung: đối chiếu scikit-learn, dual PCA, độ bền số ----------------
+# ---------------- Doi chieu scikit-learn, dual PCA, do ben so ----------------
 def test_pca_dual_matches_primal_and_sklearn():
-    X = np.random.default_rng(11).standard_normal((30, 200))          # d > n: đường dual
+    X = np.random.default_rng(11).standard_normal((30, 200))          # d > n -> dung dual trick
     ours, ref = PCA(10).fit(X), SkPCA(10, svd_solver="full").fit(X)
     assert np.allclose(ours.explained_variance_, ref.explained_variance_)
     assert np.allclose(np.abs(ours.components_), np.abs(ref.components_), atol=1e-8)
@@ -143,9 +180,9 @@ def test_lda_matches_sklearn_eigen_solver():
     y = np.repeat([0, 1, 2], 50)
     ours = LDA(reg=0).fit(X, y)
     ref = SkLDA(solver="eigen", n_components=2).fit(X, y)
-    # explained_variance_ratio_ của sklearn = trị riêng Fisher đã chuẩn hoá
+    # explained_variance_ratio_ cua sklearn bang tri rieng Fisher da chuan hoa
     assert np.allclose(ours.eigenvalues_ / ours.eigenvalues_.sum(), ref.explained_variance_ratio_[:2], atol=1e-8)
-    # cùng không gian con: hướng của từng trục trùng nhau (sai khác dấu/thang)
+    # Cung khong gian con: chuan hoa L2 khi so huong truc
     w_ours = ours.components_.T / np.linalg.norm(ours.components_.T, axis=0)
     w_ref = ref.scalings_[:, :2] / np.linalg.norm(ref.scalings_[:, :2], axis=0)
     assert np.allclose(np.abs(np.sum(w_ours * w_ref, axis=0)), 1.0, atol=1e-6)
@@ -181,8 +218,8 @@ def test_pca_component_count_convention():
 
 def test_pca_n_components_validation():
     X = np.random.default_rng(21).random((30, 12))
-    assert PCA(1.0).fit(X).components_.shape[0] == 12            # float 1.0 = 100% phương sai
-    assert PCA(1).fit(X).components_.shape[0] == 1                # int 1 = 1 chiều
+    assert PCA(1.0).fit(X).components_.shape[0] == 12            # float 1.0 = 100% phuong sai
+    assert PCA(1).fit(X).components_.shape[0] == 1                # int 1 = 1 chieu
     for bad in (0, -1, -0.5, 1.5):
         with pytest.raises(ValueError):
             PCA(bad).fit(X)
@@ -245,18 +282,8 @@ def test_lda_rejects_non_integer_components_and_negative_reg():
             LDA(**kw).fit(X, y)
 
 
-def test_fisherfaces_constant_input_high_dim():
-    X = np.ones((6, 20))
-    y = np.array([0, 0, 0, 1, 1, 1])
-    Z = Fisherfaces().fit(X, y).transform(np.ones((2, 20)))
-    assert Z.shape == (2, 1) and np.all(np.isfinite(Z))
-
-
-def test_lda_whitened_within_class_covariance():
-    rng = np.random.default_rng(31)
-    X = np.concatenate([rng.standard_normal((40, 5)) + m for m in ([0] * 5, [3, 0, 0, 0, 0], [0, 3, 1, 0, 0])])
-    y = np.repeat([0, 1, 2], 40)
-    lda = LDA(reg=0).fit(X, y)
-    Sw = sum((X[y == c] - X[y == c].mean(0)).T @ (X[y == c] - X[y == c].mean(0)) for c in range(3))
-    W = lda.components_.T
-    assert np.allclose(W.T @ Sw @ W, np.eye(2), atol=1e-8)
+def test_transform_before_fit_raises():
+    X, _ = make_faces(2, 4, (8, 8))
+    for obj in (PCA(), LDA(), Fisherfaces(), FeaturePipeline("pca", (8, 8))):
+        with pytest.raises(RuntimeError):
+            obj.transform(X)

@@ -1,4 +1,4 @@
-"""Tích hợp: dataset (TV1) -> tiền xử lý (TV1) -> FeaturePipeline + phân lớp (TV2) -> độ đo (TV1)."""
+"""Kiem thu tich hop end-to-end: dataset (TV1) -> tien xu ly (TV1) -> FeaturePipeline + phan lop (TV2) -> evaluation (TV1)."""
 import numpy as np
 import pytest
 

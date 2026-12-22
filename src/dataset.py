@@ -70,6 +70,10 @@ def create_sample_dataset(raw_dir="data/raw", sample_dir="data/sample", n_subjec
 
     sample_root.mkdir(parents=True, exist_ok=True)
     selected = subject_dirs[:n_subjects]
+    selected_names = {d.name for d in selected}
+    for existing in _list_subject_dirs(sample_root):
+        if existing.name not in selected_names:
+            shutil.rmtree(existing)
     for subj_dir in selected:
         dest_dir = sample_root / subj_dir.name
         if dest_dir.exists():

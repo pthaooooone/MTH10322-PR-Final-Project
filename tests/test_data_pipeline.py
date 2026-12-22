@@ -202,3 +202,34 @@ def test_best_shift_and_aligner_edge_cases():
     # n_bins != 256 khong bi overflow hay sai thang
     eq64 = histogram_equalization(rng.integers(0, 256, size=(16, 16), dtype=np.uint8), n_bins=64)
     assert eq64.dtype == np.float64 and eq64.min() >= 0.0 and eq64.max() <= 1.0
+
+
+def test_histogram_equalization_rejects_non_2d():
+    import pytest
+
+    rgb = np.zeros((16, 16, 3), dtype=np.uint8)
+    with pytest.raises(ValueError):
+        histogram_equalization(rgb)
+
+
+def test_create_sample_dataset_cleans_extra_subjects(tmp_path):
+    from PIL import Image
+    from src.dataset import create_sample_dataset
+
+    raw_dir = tmp_path / "raw"
+    sample_dir = tmp_path / "sample"
+    sample_dir.mkdir(parents=True)
+    gitkeep = sample_dir / ".gitkeep"
+    gitkeep.write_text("", encoding="utf-8")
+
+    for i in range(1, 5):
+        subj = raw_dir / f"s{i}"
+        subj.mkdir(parents=True)
+        Image.fromarray(np.full((8, 8), i * 20, dtype=np.uint8), mode="L").save(subj / "1.png")
+
+    create_sample_dataset(raw_dir, sample_dir, n_subjects=4)
+    assert sorted(p.name for p in sample_dir.iterdir() if p.is_dir()) == ["s1", "s2", "s3", "s4"]
+
+    create_sample_dataset(raw_dir, sample_dir, n_subjects=2)
+    assert sorted(p.name for p in sample_dir.iterdir() if p.is_dir()) == ["s1", "s2"]
+    assert gitkeep.exists()

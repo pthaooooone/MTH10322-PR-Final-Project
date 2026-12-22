@@ -247,6 +247,8 @@ def test_adjusted_rand_index_matches_sklearn():
 
 
 def test_evaluation_input_validation():
+    from src.evaluation import cross_val_metrics
+
     with pytest.raises(ValueError):
         compute_confusion_matrix(np.array([0, 1]), np.array([0]))
     with pytest.raises(ValueError):
@@ -257,3 +259,9 @@ def test_evaluation_input_validation():
         silhouette_score(np.array([[0.0, 1.0], [1.0, 0.0]]), np.array([[0], [1]]))
     with pytest.raises(ValueError):
         silhouette_score(np.array([[np.nan, 1.0], [1.0, 0.0]]), np.array([0, 1]))
+    with pytest.raises(ValueError):
+        cross_val_metrics(lambda: None, np.zeros((5, 2)), np.array([0, 0, 1, 1]))
+    with pytest.raises(ValueError):
+        cross_val_metrics(lambda: None, np.zeros((3, 2)), np.array([0, 0, 1, 1]))
+    with pytest.raises(ValueError):
+        cross_val_metrics(lambda: None, np.zeros((0, 2)), np.array([], dtype=int))

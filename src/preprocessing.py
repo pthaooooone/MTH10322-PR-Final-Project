@@ -78,7 +78,10 @@ def histogram_equalization(image, n_bins=256):
 
     Tra ve anh 2D kieu float64 chuan hoa trong [0.0, 1.0].
     """
-    return _equalize_uint8(_to_uint8_scale(image), n_bins=n_bins)
+    arr = np.asarray(image)
+    if arr.ndim != 2:
+        raise ValueError(f"histogram_equalization yêu cầu ảnh xám 2D, nhận shape {arr.shape}.")
+    return _equalize_uint8(_to_uint8_scale(arr), n_bins=n_bins)
 
 
 def _translate(image, dy, dx):

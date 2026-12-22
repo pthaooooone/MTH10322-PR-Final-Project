@@ -131,6 +131,8 @@ def cross_val_metrics(make_model, X, y, n_folds=5, seed=42, n_classes=None):
     """
     X = np.asarray(X)
     y = np.asarray(y)
+    if y.ndim != 1 or y.size == 0 or X.ndim == 0 or X.shape[0] != y.shape[0]:
+        raise ValueError("X và y phải cùng số mẫu (> 0) và y phải là mảng 1 chiều.")
     if n_classes is None:
         n_classes = int(y.max()) + 1
     acc_folds, prec_folds, rec_folds, f1_folds = [], [], [], []

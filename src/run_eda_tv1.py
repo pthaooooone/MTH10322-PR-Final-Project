@@ -122,9 +122,9 @@ def _plot_alignment(raw_imgs, aligned_imgs, shifts, max_shift, out_path):
     raw = raw_imgs.astype(np.float64)
     fig, axes = plt.subplots(1, 4, figsize=(15, 3.8), dpi=200)
     axes[0].imshow(raw.mean(axis=0), cmap="gray")
-    axes[0].set_title(f"Mặt trung bình – gốc\n(độ lệch chuẩn pixel TB = {raw.std(axis=0).mean():.1f})", fontsize=10)
+    axes[0].set_title(f"Mặt trung bình – gốc (Train)\n(độ lệch chuẩn pixel TB = {raw.std(axis=0).mean():.1f})", fontsize=10)
     axes[1].imshow(aligned_imgs.mean(axis=0), cmap="gray")
-    axes[1].set_title(f"Mặt trung bình – sau căn chỉnh\n(độ lệch chuẩn pixel TB = {aligned_imgs.std(axis=0).mean():.1f})", fontsize=10)
+    axes[1].set_title(f"Mặt trung bình – sau căn chỉnh (Train)\n(độ lệch chuẩn pixel TB = {aligned_imgs.std(axis=0).mean():.1f})", fontsize=10)
     for ax in axes[:2]:
         ax.set_xticks([])
         ax.set_yticks([])
@@ -159,10 +159,10 @@ def _pixel_1nn_ablation(images, y, n_repeats=10):
     X_he = preprocess_images(images, size=config.IMG_SIZE, equalize=True, flatten=True, align=False)
 
     names = (
-        "Gốc (không align, không HE)",
-        "Chỉ HE (không align, có HE)",
-        "Chỉ căn chỉnh (có align, không HE)",
-        "Căn chỉnh + HE",
+        "Goc (khong align, khong HE)",
+        "Chi HE (khong align, co HE)",
+        "Chi can chinh (co align, khong HE)",
+        "Can chinh + HE",
     )
     accs = {n: [] for n in names}
     for seed in range(n_repeats):
@@ -244,12 +244,16 @@ def main():
         images, size=config.IMG_SIZE, equalize=False, flatten=False, align=False
     ) * 255.0
     aligner = FaceAligner(n_iter=config.ALIGN_ITERS, max_shift=config.ALIGN_MAX_SHIFT).fit(gray_resized[train_idx])
-    aligned_gray, shifts = aligner.transform(gray_resized, return_shifts=True)
-    ablation = _pixel_1nn_ablation(images, y)
-    print(f"Độ dịch căn chỉnh    : |dy| TB={np.abs(shifts[:, 0]).mean():.2f}, |dx| TB={np.abs(shifts[:, 1]).mean():.2f}, "
-          f"max={np.abs(shifts).max()} px; {np.mean(np.abs(shifts).sum(axis=1) > 0):.0%} ảnh bị dịch")
+    aligned_train, shifts_train = aligner.transform(gray_resized[train_idx], return_shifts=True)
+    ablation = _pixel_1nn_ablation(images[train_idx], y[train_idx])
+    print(
+        f"Do dich can chinh (Train): |dy| TB={np.abs(shifts_train[:, 0]).mean():.2f}, "
+        f"|dx| TB={np.abs(shifts_train[:, 1]).mean():.2f}, "
+        f"max={np.abs(shifts_train).max()} px; "
+        f"{np.mean(np.abs(shifts_train).sum(axis=1) > 0):.0%} anh bi dich"
+    )
     for name, (m, sd) in ablation.items():
-        print(f"1-NN pixel [{name:<36}]: {m:.4f} ± {sd:.4f}")
+        print(f"1-NN pixel (Train) [{name:<35}]: {m:.4f} +/- {sd:.4f}")
 
     # 6. Ve va luu cac bieu do EDA
     fig_faces = figures_dir / "eda_sample_faces.png"
@@ -257,8 +261,8 @@ def main():
     _plot_sample_faces(images, images_preprocessed, y, fig_faces)
     _plot_class_distribution(y, train_idx, test_idx, fig_dist)
     fig_align = figures_dir / "eda_alignment.png"
-    _plot_alignment(gray_resized, aligned_gray, shifts, config.ALIGN_MAX_SHIFT, fig_align)
-    print(f"Đã lưu biểu đồ       : {fig_faces}, {fig_dist}, {fig_align}")
+    _plot_alignment(gray_resized[train_idx], aligned_train, shifts_train, config.ALIGN_MAX_SHIFT, fig_align)
+    print(f"Da luu bieu do       : {fig_faces}, {fig_dist}, {fig_align}")
 
 
 if __name__ == "__main__":
